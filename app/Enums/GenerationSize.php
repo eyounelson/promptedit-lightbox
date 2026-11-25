@@ -9,4 +9,6 @@ enum GenerationSize: string
     case Landscape = '1536x1024';
 
     case Portrait = '1024x1536';
+
+    public const self Default = self::Square;
 }

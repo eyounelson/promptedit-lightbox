@@ -24,6 +24,17 @@ final readonly class RatesData
         );
     }
 
+    /** @return array<string, string> */
+    public function toArray(): array
+    {
+        return [
+            'input_text_tokens' => $this->inputTextTokens,
+            'input_image_tokens' => $this->inputImageTokens,
+            'output_tokens' => $this->outputTokens,
+            'reasoning_tokens' => $this->reasoningTokens,
+        ];
+    }
+
     /** @param  array<string, mixed>  $rates */
     private static function rate(array $rates, string $key): string
     {

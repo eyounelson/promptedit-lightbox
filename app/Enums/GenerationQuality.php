@@ -9,4 +9,6 @@ enum GenerationQuality: string
     case Medium = 'medium';
 
     case High = 'high';
+
+    public const self Default = self::Medium;
 }

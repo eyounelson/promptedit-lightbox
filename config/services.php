@@ -40,6 +40,9 @@ return [
         'api_key' => env('PIXELFORGE_API_KEY'),
         'webhook_secret' => env('PIXELFORGE_WEBHOOK_SECRET'),
         'concurrency' => 3,
+        'connect_timeout' => 5,
+        'timeout' => 10,
+        'retry_after' => 10,
     ],
 
 ];

@@ -5,9 +5,10 @@ namespace App\Support;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use InvalidArgumentException;
+use JsonSerializable;
 use Stringable;
 
-final readonly class Money implements Stringable
+final readonly class Money implements JsonSerializable, Stringable
 {
     public const int Decimals = 9;
 
@@ -81,6 +82,15 @@ final readonly class Money implements Stringable
         $sign = $dollars->isNegative() ? '-' : '';
 
         return "{$sign}\${$dollars->abs()}";
+    }
+
+    /** @return array{display: string, exact: string} */
+    public function jsonSerialize(): array
+    {
+        return [
+            'display' => $this->toDisplayString(),
+            'exact' => $this->toDollars(),
+        ];
     }
 
     public function __toString(): string

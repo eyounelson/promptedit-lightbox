@@ -1,0 +1,37 @@
+{
+    "content_policy_violation": {
+        "error": {
+            "type": "invalid_request_error",
+            "code": "content_policy_violation",
+            "message": "The prompt was rejected. Nothing was created or billed."
+        }
+    },
+    "rate_limit_exceeded": {
+        "error": {
+            "type": "rate_limit_error",
+            "code": "rate_limit_exceeded",
+            "message": "Too many requests this minute. Wait for the seconds in the Retry-After header."
+        }
+    },
+    "concurrency_limit_exceeded": {
+        "error": {
+            "type": "rate_limit_error",
+            "code": "concurrency_limit_exceeded",
+            "message": "Too many generations queued or processing. Retry once one finishes."
+        }
+    },
+    "daily_limit_exceeded": {
+        "error": {
+            "type": "rate_limit_error",
+            "code": "daily_limit_exceeded",
+            "message": "The daily generation quota (UTC) is used up."
+        }
+    },
+    "overloaded": {
+        "error": {
+            "type": "api_error",
+            "code": "overloaded",
+            "message": "Pixelforge is temporarily overloaded. Nothing was created; retry, ideally with an Idempotency-Key."
+        }
+    }
+}

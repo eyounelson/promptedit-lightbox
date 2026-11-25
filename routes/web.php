@@ -1,9 +1,14 @@
 <?php
 
+use App\Http\Controllers\GenerationController;
+use App\Http\Controllers\GenerationEstimateController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Home')->middleware('guest')->name('home');
 
 Route::middleware('auth')->group(function (): void {
-    Route::inertia('generations', 'generations/Index')->name('generations.index');
+    Route::post('generations/estimate', GenerationEstimateController::class)->name('generations.estimate');
+    Route::resource('generations', GenerationController::class)
+        ->only(['index', 'store', 'destroy'])
+        ->middlewareFor('destroy', 'can:cancel,generation');
 });

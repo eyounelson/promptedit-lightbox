@@ -37,6 +37,18 @@ final readonly class PricingData
         );
     }
 
+    public function withRates(RatesData $rates): self
+    {
+        return new self(
+            $rates,
+            $this->charactersPerTextToken,
+            $this->textTokenVariance,
+            $this->tokensPerReferenceImage,
+            $this->outputTokensByQualityAndSize,
+            $this->reasoningTokensByQuality,
+        );
+    }
+
     public function outputTokens(GenerationQuality $quality, GenerationSize $size): int
     {
         return $this->outputTokensByQualityAndSize[$quality->value][$size->value];
