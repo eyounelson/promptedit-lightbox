@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import { Head, Link } from '@inertiajs/vue3';
+import Plate from '@/components/Plate.vue';
+import SampleGenerationBoard from '@/components/SampleGenerationBoard.vue';
+import { Button } from '@/components/ui/button';
+import LandingLayout from '@/layouts/LandingLayout.vue';
+import { login, register } from '@/routes';
+import heroPhoto from '../../images/landing/hero.jpg';
+
+defineOptions({ layout: LandingLayout });
+
+const headline = 'See the highest price before you generate';
+
+const estimateBreakdown = [
+    { label: 'Text tokens', value: 'up to 14' },
+    { label: 'Image tokens', value: '1,530' },
+    { label: 'Output tokens', value: '6,450' },
+    { label: 'Reasoning tokens', value: 'up to 8,000' },
+];
+
+const laterStages = [
+    {
+        title: '2. Live status, even under limits',
+        body: 'Your history updates live as each generation moves from queued to processing, then successful or failed. When Pixelforge hits a limit, the generation waits and the page says until when.',
+    },
+    {
+        title: '3. Exact prices, never rounded',
+        body: 'When a generation is successful, its price is the provider cost plus a 25% markup. Lightbox records it in fractions of a cent and never rounds to cents. Failed generations are free.',
+    },
+    {
+        title: '4. Credits in US dollars',
+        body: 'Credits are US dollars. You can only start generations you can afford. Use “Buy credits” to add more; it is a fake purchase with no real payment.',
+    },
+];
+</script>
+
+<template>
+    <main class="flex-1">
+        <Head :title="headline" />
+
+        <section
+            class="relative isolate border-b-2 border-paper bg-ink text-paper"
+        >
+            <img
+                :src="heroPhoto"
+                alt=""
+                width="1920"
+                height="1280"
+                fetchpriority="high"
+                class="absolute inset-0 -z-10 size-full object-cover opacity-10"
+            />
+            <div
+                class="page-container flex flex-col items-center gap-10 py-16 text-center md:py-44"
+            >
+                <h1>{{ headline }}</h1>
+                <p class="lead">
+                    Generate images on Pixelforge with live status and exact
+                    credit prices.
+                </p>
+                <div class="mt-2 flex flex-wrap justify-center gap-4">
+                    <Button
+                        as-child
+                        size="lg"
+                        class="border-paper hover:bg-paper hover:text-ink focus-visible:outline-paper"
+                    >
+                        <Link :href="register()">Create an account</Link>
+                    </Button>
+                    <Button
+                        as-child
+                        size="lg"
+                        variant="outline"
+                        class="border-paper text-paper hover:bg-paper hover:text-ink focus-visible:outline-paper"
+                    >
+                        <Link :href="login()">Sign in</Link>
+                    </Button>
+                </div>
+            </div>
+        </section>
+
+        <section
+            aria-label="Sample generations"
+            class="bg-ink pt-6 pb-(--section-gap-s) text-paper"
+        >
+            <div class="page-container">
+                <SampleGenerationBoard />
+            </div>
+        </section>
+
+        <section class="page-container py-(--section-gap)">
+            <div class="grid items-center gap-x-8 gap-y-10 md:grid-cols-12">
+                <div class="flex flex-col gap-6 md:col-span-5">
+                    <h2>1. Estimate before you submit</h2>
+                    <p>
+                        Write a prompt, pick a size and quality, and optionally
+                        add up to four reference image URLs. Text and reasoning
+                        tokens vary, so Lightbox calculates the highest possible
+                        price from Pixelforge’s rates. Your price never exceeds
+                        that estimate.
+                    </p>
+                </div>
+
+                <Plate class="md:col-span-6 md:col-start-7">
+                    <p class="font-medium">
+                        A lighthouse on a cliff at dawn, oil painting
+                    </p>
+                    <p class="text-sm text-paper-muted">
+                        1536x1024, high, 2 reference images
+                    </p>
+                    <p class="mt-8 text-sm text-paper-muted">Estimate</p>
+                    <p
+                        class="text-display-s font-extrabold tracking-display text-accent-2"
+                    >
+                        Up to $0.4667
+                    </p>
+                    <dl
+                        class="mt-8 divide-y divide-ink-rule border-t-2 border-paper"
+                    >
+                        <div
+                            v-for="row in estimateBreakdown"
+                            :key="row.label"
+                            class="flex justify-between gap-4 py-3"
+                        >
+                            <dt class="text-paper-muted">{{ row.label }}</dt>
+                            <dd class="font-medium">{{ row.value }}</dd>
+                        </div>
+                    </dl>
+                </Plate>
+            </div>
+        </section>
+
+        <section
+            aria-label="After you submit"
+            class="page-container pb-(--section-gap-l)"
+        >
+            <div
+                v-for="stage in laterStages"
+                :key="stage.title"
+                class="grid gap-x-8 gap-y-4 border-t-2 border-ink py-12 md:grid-cols-12"
+            >
+                <h2 class="md:col-span-7">{{ stage.title }}</h2>
+                <p class="md:col-span-5">{{ stage.body }}</p>
+            </div>
+        </section>
+
+        <section class="bg-paper-2 py-(--section-gap-s)">
+            <div
+                class="page-container flex flex-col items-start gap-8 md:flex-row md:items-center md:justify-between"
+            >
+                <p class="text-title font-extrabold tracking-display">
+                    Try Lightbox on Pixelforge
+                </p>
+                <div class="flex flex-wrap gap-4">
+                    <Button as-child size="lg">
+                        <Link :href="register()">Create an account</Link>
+                    </Button>
+                    <Button as-child size="lg" variant="outline">
+                        <Link :href="login()">Sign in</Link>
+                    </Button>
+                </div>
+            </div>
+        </section>
+    </main>
+</template>

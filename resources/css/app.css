@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@import './base.css' layer(base);
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-destructive: var(--destructive);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+}
+
+:root {
+    --background: var(--color-paper);
+    --foreground: var(--color-ink);
+    --popover: var(--color-paper-3);
+    --popover-foreground: var(--color-ink);
+    --primary: var(--color-accent);
+    --primary-foreground: var(--color-accent-ink);
+    --muted-foreground: var(--color-muted);
+    --destructive: var(--color-error);
+    --border: var(--color-rule);
+    --input: var(--color-ink);
+    --ring: var(--color-focus);
+    --radius: var(--radius-card);
+}
+
+@utility page-container {
+    width: 100%;
+    max-width: var(--container);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+}
