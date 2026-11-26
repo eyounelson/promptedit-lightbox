@@ -40,6 +40,14 @@ class GenerationFactory extends Factory
         ];
     }
 
+    public function sent(): static
+    {
+        return $this->state(fn (): array => [
+            'provider_id' => 'gen_'.Str::ulid(),
+            'submitted_at' => now(),
+        ]);
+    }
+
     public function processing(): static
     {
         return $this->state(fn (): array => [

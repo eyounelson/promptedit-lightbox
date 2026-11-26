@@ -1,13 +1,9 @@
 <?php
 
-use App\Actions\Generation\ApplyGenerationDataAction;
-use App\Data\Generation\GenerationData;
 use App\Models\Generation;
 use App\Models\User;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -16,6 +12,7 @@ beforeEach(function (): void {
         'queue.default' => 'database',
         'services.pixelforge.base_url' => 'https://pixelforge.promptedit.dev/v1',
         'services.pixelforge.api_key' => 'pf_test_key',
+        'services.pixelforge.webhook_secret' => 'whsec_test',
     ]);
 
     $this->freezeSecond();
@@ -44,33 +41,10 @@ function pixelforgeAccepts(Request $request, string $status = 'queued', array $a
     ]), 202);
 }
 
-function pixelforgeReports(string $status, string $reference, array $attributes = []): void
-{
-    $generation = pixelforgeGeneration($status, [
-        'id' => "gen_{$reference}",
-        'metadata' => ['reference' => $reference],
-        ...$attributes,
-    ]);
-
-    DB::transaction(fn () => app(ApplyGenerationDataAction::class)->execute('pixelforge', GenerationData::fromArray($generation)));
-}
-
 function submitGeneration(array $form = []): void
 {
     test()->post(route('generations.store'), ['prompt' => 'A lighthouse on a cliff at dawn, oil painting', ...$form])
         ->assertRedirect(route('generations.index'));
-}
-
-function runQueue(): void
-{
-    Artisan::call('queue:work', ['--queue' => 'generations', '--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
-
-    expect(DB::table('failed_jobs')->value('exception'))->toBeNull();
-}
-
-function generationsOnPage(): array
-{
-    return test()->get(route('generations.index'))->assertOk()->inertiaProps('generations.data');
 }
 
 function createRequestsSent(): array
@@ -328,7 +302,10 @@ test('a fourth generation waits for a free slot, can be cancelled while it waits
     $this->delete(route('generations.destroy', $first['reference']))
         ->assertSessionHasErrors(['cancel' => "This generation has already been sent to Pixelforge, so it can't be cancelled."]);
 
-    pixelforgeReports('succeeded', $first['reference']);
+    postPixelforgeWebhook(pixelforgeEvent('generation.succeeded', pixelforgeGeneration('succeeded', [
+        'id' => "gen_{$first['reference']}",
+        'metadata' => ['reference' => $first['reference']],
+    ])))->assertOk();
     runQueue();
 
     [$fifth, , , , $first] = generationsOnPage();
@@ -384,9 +361,12 @@ test('a create answer that has already succeeded records the true price once, ev
 
     Log::shouldHaveReceived('warning')->once();
 
-    pixelforgeReports('succeeded', $generation['reference'], [
+    postPixelforgeWebhook(pixelforgeEvent('generation.succeeded', pixelforgeGeneration('succeeded', [
+        'id' => "gen_{$generation['reference']}",
+        'metadata' => ['reference' => $generation['reference']],
         'usage' => ['input_text_tokens' => 1, 'input_image_tokens' => 0, 'output_tokens' => 1, 'reasoning_tokens' => 1, 'total_tokens' => 3],
-    ]);
+    ])))->assertOk();
+    runQueue();
 
     expect(generationsOnPage()[0]['price'])->toBe(['display' => '$0.3819', 'exact' => '0.381887500']);
 });
