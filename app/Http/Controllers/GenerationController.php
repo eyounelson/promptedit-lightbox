@@ -34,6 +34,7 @@ class GenerationController extends Controller
             'maxReferenceImages' => GenerationRequest::MaxReferenceImages,
             'generations' => $request->user()
                 ->generations()
+                ->with('media')
                 ->latest('id')
                 ->paginate(10)
                 ->through(fn (Generation $generation): array => $this->present($generation, $pause)),

@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * @property int $id
@@ -51,12 +53,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[RouteKey('reference')]
 #[Unguarded]
-class Generation extends Model
+class Generation extends Model implements HasMedia
 {
     /** @use HasFactory<GenerationFactory> */
     use HasFactory;
 
     use HasUlids;
+    use InteractsWithMedia;
+
+    public const string ImageCollection = 'image';
 
     /** @return list<string> */
     public function uniqueIds(): array
@@ -70,6 +75,11 @@ class Generation extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection(self::ImageCollection)->singleFile();
+    }
+
     public function canBeCancelled(): bool
     {
         return $this->status === GenerationStatus::Queued && $this->submitted_at === null;
@@ -77,6 +87,12 @@ class Generation extends Model
 
     public function displayImageUrl(): ?string
     {
+        $storedImage = $this->getFirstMedia(self::ImageCollection);
+
+        if ($storedImage !== null) {
+            return $storedImage->getUrl();
+        }
+
         if ($this->image_url_expires_at?->isFuture()) {
             return $this->image_url;
         }

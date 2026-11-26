@@ -99,7 +99,7 @@ test('a generation whose webhooks never arrive is finished by the scheduled comm
 
 test('a generation synced less than two minutes ago is not asked about, and a final one never is', function (): void {
     Generation::factory()->for($this->user)->sent()->create(['synced_at' => now()->subSeconds(119)]);
-    Generation::factory()->for($this->user)->successful()->create(['synced_at' => now()->subMinutes(10)]);
+    Generation::factory()->for($this->user)->successful()->create(['synced_at' => now()->subMinutes(10), 'image_url_expires_at' => now()]);
     $finishedMeanwhile = Generation::factory()->for($this->user)->sent()->create(['synced_at' => now()->subMinutes(3)]);
 
     $this->artisan('generations:reconcile')->assertSuccessful();

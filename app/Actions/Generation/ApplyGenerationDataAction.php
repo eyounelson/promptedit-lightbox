@@ -6,6 +6,7 @@ use App\Data\Generation\GenerationData;
 use App\Data\Generation\RatesData;
 use App\Enums\GenerationStatus;
 use App\Jobs\SendGenerationsJob;
+use App\Jobs\StoreGenerationImageJob;
 use App\Models\Generation;
 use App\Services\Generation\GenerationProviderFactory;
 use App\Services\Pricing\PriceCalculator;
@@ -52,6 +53,10 @@ class ApplyGenerationDataAction
 
         if ($generation->status->isFinal()) {
             SendGenerationsJob::dispatch()->afterCommit();
+        }
+
+        if ($generation->status === GenerationStatus::Successful) {
+            StoreGenerationImageJob::dispatch($generation)->afterCommit();
         }
     }
 
