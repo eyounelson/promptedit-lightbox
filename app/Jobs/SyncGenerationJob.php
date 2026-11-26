@@ -58,7 +58,7 @@ class SyncGenerationJob implements ShouldQueue
     private function handleRefusal(ProviderException $exception): void
     {
         match ($exception->error) {
-            ProviderError::RateLimitExceeded => SendingPause::start($exception->retryAt(), 'Pixelforge is getting too many requests.'),
+            ProviderError::RateLimitExceeded => SendingPause::start($exception->retryAt(), 'Pixelforge is at its per-minute limit.'),
             ProviderError::NotFound => $this->failAsUnknownToProvider($exception),
             ProviderError::InvalidApiKey => report($exception),
             default => null,
@@ -78,7 +78,7 @@ class SyncGenerationJob implements ShouldQueue
                 return;
             }
 
-            $generation->markAsFailed(ProviderError::NotFound->value, "Pixelforge has no record of this generation. You weren't charged.");
+            $generation->markAsFailed(ProviderError::NotFound->value, 'Pixelforge has no record of this generation. It costs nothing; try submitting it again.');
         });
 
         SendGenerationsJob::dispatch();

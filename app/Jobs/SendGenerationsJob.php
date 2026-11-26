@@ -109,13 +109,13 @@ class SendGenerationsJob implements ShouldQueue
     private function handleRefusal(Generation $generation, ProviderException $exception, bool $keepClaim): void
     {
         match ($exception->error) {
-            ProviderError::ConcurrencyLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, $exception->retryAt(), 'Pixelforge is busy with other images.'),
-            ProviderError::RateLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, $exception->retryAt(), 'Pixelforge is getting too many requests.'),
-            ProviderError::DailyLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, CarbonImmutable::tomorrow('UTC'), "Pixelforge's daily limit is used up."),
+            ProviderError::ConcurrencyLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, $exception->retryAt(), 'Pixelforge is at its limit for generations running at once.'),
+            ProviderError::RateLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, $exception->retryAt(), 'Pixelforge is at its per-minute limit.'),
+            ProviderError::DailyLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, CarbonImmutable::tomorrow('UTC'), 'Pixelforge is at its daily limit until 00:00 UTC.'),
             ProviderError::Overloaded => $this->handleOverloaded($generation, $exception, $keepClaim),
-            ProviderError::ContentPolicyViolation => $generation->markAsFailed($exception->error->value, "Pixelforge rejected this prompt. You weren't charged."),
+            ProviderError::ContentPolicyViolation => $generation->markAsFailed($exception->error->value, 'Pixelforge rejected this prompt. This generation costs nothing; try a different prompt.'),
             ProviderError::InvalidApiKey, ProviderError::NotFound => $this->reportAndPause($generation, $exception, $keepClaim),
-            ProviderError::Unreachable => SendingPause::start($exception->retryAt(), "Pixelforge isn't answering."),
+            ProviderError::Unreachable => SendingPause::start($exception->retryAt(), "Pixelforge isn't responding."),
             ProviderError::ValidationFailed, ProviderError::IdempotencyKeyReused, ProviderError::DateRangeTooLong => $this->reportAndFail($generation, $exception),
         };
     }
@@ -134,7 +134,7 @@ class SendGenerationsJob implements ShouldQueue
         ]);
 
         if ($generation->send_attempts >= self::MaxOverloadedAnswers) {
-            $generation->markAsFailed($exception->error->value, "Pixelforge is overloaded. You weren't charged.");
+            $generation->markAsFailed($exception->error->value, 'Pixelforge was overloaded five times in a row. This generation costs nothing; try again later.');
 
             return;
         }
@@ -146,14 +146,14 @@ class SendGenerationsJob implements ShouldQueue
     {
         report($exception);
 
-        $this->unclaimAndPause($generation, $keepClaim, now()->addMinutes(self::SetupProblemPauseMinutes), "Lightbox can't connect to Pixelforge.");
+        $this->unclaimAndPause($generation, $keepClaim, now()->addMinutes(self::SetupProblemPauseMinutes), "Lightbox can't connect to Pixelforge because of a setup problem.");
     }
 
     private function reportAndFail(Generation $generation, ProviderException $exception): void
     {
         report($exception);
 
-        $generation->markAsFailed($exception->error->value, "Lightbox couldn't send this generation. You weren't charged.");
+        $generation->markAsFailed($exception->error->value, "Lightbox couldn't send this generation. It costs nothing.");
     }
 
     private function unclaimAndPause(Generation $generation, bool $keepClaim, CarbonInterface $until, string $reason): void

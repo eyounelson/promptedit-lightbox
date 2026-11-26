@@ -88,10 +88,10 @@ test("when Pixelforge's prices cannot be fetched the form says so and nothing is
 
     $this->postJson(route('generations.estimate'), ['prompt' => 'A lighthouse on a cliff at dawn, oil painting'])
         ->assertServiceUnavailable()
-        ->assertExactJson(['message' => "Pixelforge's prices can't be fetched right now. Try again in a moment."]);
+        ->assertExactJson(['message' => "Lightbox couldn't fetch Pixelforge's rates right now. Try again in a moment."]);
 
     $this->post(route('generations.store'), ['prompt' => 'A lighthouse on a cliff at dawn, oil painting'])
-        ->assertSessionHasErrors(['pricing' => "Pixelforge's prices can't be fetched right now, so nothing was created. Try again in a moment."]);
+        ->assertSessionHasErrors(['pricing' => "Lightbox couldn't fetch Pixelforge's rates right now, so no generation was created. Try again in a moment."]);
 
     expect(generationsOnPage())->toBe([]);
 });
@@ -158,9 +158,9 @@ test('a limit answer holds the generation in the queue until the time Pixelforge
             'canBeCancelled' => false,
         ]);
 })->with([
-    'too many at once' => fn () => [pixelforgeError('concurrency_limit_exceeded', 429, retryAfter: 5), 'Queued for 5 seconds', 'Pixelforge is busy with other images.', '2026-11-25 22:00:05'],
-    'too many requests this minute' => fn () => [pixelforgeError('rate_limit_exceeded', 429, retryAfter: 20), 'Queued for 20 seconds', 'Pixelforge is getting too many requests.', '2026-11-25 22:00:20'],
-    'the daily limit' => fn () => [pixelforgeError('daily_limit_exceeded', 429), 'Queued for 2 hours', "Pixelforge's daily limit is used up.", '2026-11-26 00:00:00'],
+    'too many at once' => fn () => [pixelforgeError('concurrency_limit_exceeded', 429, retryAfter: 5), 'Queued, resumes in 5 seconds', 'Pixelforge is at its limit for generations running at once.', '2026-11-25 22:00:05'],
+    'too many requests this minute' => fn () => [pixelforgeError('rate_limit_exceeded', 429, retryAfter: 20), 'Queued, resumes in 20 seconds', 'Pixelforge is at its per-minute limit.', '2026-11-25 22:00:20'],
+    'the daily limit' => fn () => [pixelforgeError('daily_limit_exceeded', 429), 'Queued, resumes in 2 hours', 'Pixelforge is at its daily limit until 00:00 UTC.', '2026-11-26 00:00:00'],
 ]);
 
 test('Pixelforge being overloaded five times in a row fails the generation without charging', function (): void {
@@ -176,7 +176,7 @@ test('Pixelforge being overloaded five times in a row fails the generation witho
 
     expect(generationsOnPage()[0])->toMatchArray([
         'status' => 'queued',
-        'waitingLine' => 'Queued for 2 seconds',
+        'waitingLine' => 'Queued, resumes in 2 seconds',
         'waitingReason' => 'Pixelforge is overloaded.',
     ]);
 
@@ -187,7 +187,7 @@ test('Pixelforge being overloaded five times in a row fails the generation witho
         ->and(generationsOnPage()[0])->toMatchArray([
             'status' => 'failed',
             'waitingLine' => null,
-            'errorMessage' => "Pixelforge is overloaded. You weren't charged.",
+            'errorMessage' => 'Pixelforge was overloaded five times in a row. This generation costs nothing; try again later.',
             'price' => ['display' => '$0.0000', 'exact' => '0.000000000'],
         ]);
 });
@@ -201,7 +201,7 @@ test('a prompt Pixelforge blocks fails at once without charging', function (): v
     expect(createRequestsSent()[0]->data())->not->toHaveKey('reference_images')
         ->and(generationsOnPage()[0])->toMatchArray([
             'status' => 'failed',
-            'errorMessage' => "Pixelforge rejected this prompt. You weren't charged.",
+            'errorMessage' => 'Pixelforge rejected this prompt. This generation costs nothing; try a different prompt.',
             'price' => ['display' => '$0.0000', 'exact' => '0.000000000'],
             'canBeCancelled' => false,
         ]);
@@ -215,8 +215,8 @@ test('a generation whose sending timed out stays claimed and is sent again with 
 
     expect(generationsOnPage()[0])->toMatchArray([
         'status' => 'queued',
-        'waitingLine' => 'Queued for 10 seconds',
-        'waitingReason' => "Pixelforge isn't answering.",
+        'waitingLine' => 'Queued, resumes in 10 seconds',
+        'waitingReason' => "Pixelforge isn't responding.",
         'canBeCancelled' => false,
     ]);
 
@@ -248,13 +248,13 @@ test('a generation whose send timed out keeps its claim through rate limit and o
 
     expect($generation)->toMatchArray([
         'status' => 'queued',
-        'waitingLine' => 'Queued for 20 seconds',
-        'waitingReason' => 'Pixelforge is getting too many requests.',
+        'waitingLine' => 'Queued, resumes in 20 seconds',
+        'waitingReason' => 'Pixelforge is at its per-minute limit.',
         'canBeCancelled' => false,
     ]);
 
     $this->delete(route('generations.destroy', $generation['reference']))
-        ->assertSessionHasErrors(['cancel' => "This generation has already been sent to Pixelforge, so it can't be cancelled."]);
+        ->assertSessionHasErrors(['cancel' => 'This generation has already been sent to Pixelforge.']);
 
     $this->travel(20)->seconds();
     runQueue();
@@ -300,7 +300,7 @@ test('a fourth generation waits for a free slot, can be cancelled while it waits
 
     $this->delete(route('generations.destroy', $fifth['reference']))->assertSessionHasNoErrors();
     $this->delete(route('generations.destroy', $first['reference']))
-        ->assertSessionHasErrors(['cancel' => "This generation has already been sent to Pixelforge, so it can't be cancelled."]);
+        ->assertSessionHasErrors(['cancel' => 'This generation has already been sent to Pixelforge.']);
 
     postPixelforgeWebhook(pixelforgeEvent('generation.succeeded', pixelforgeGeneration('succeeded', [
         'id' => "gen_{$first['reference']}",

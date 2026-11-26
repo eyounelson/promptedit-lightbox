@@ -159,7 +159,7 @@ test('a generation Pixelforge has no record of fails without a price and frees i
     expect($failed)->toMatchArray([
         'status' => 'failed',
         'price' => ['display' => '$0.0000', 'exact' => '0.000000000'],
-        'errorMessage' => "Pixelforge has no record of this generation. You weren't charged.",
+        'errorMessage' => 'Pixelforge has no record of this generation. It costs nothing; try submitting it again.',
     ])
         ->and(referencesSent())->toBe([$waiting->reference]);
 
@@ -179,8 +179,8 @@ test('a rate limit answer to a sync pauses sending but not syncing, and sending 
     runQueue();
 
     expect(generationsOnPage()[0])->toMatchArray([
-        'waitingLine' => 'Queued for 30 seconds',
-        'waitingReason' => 'Pixelforge is getting too many requests.',
+        'waitingLine' => 'Queued, resumes in 30 seconds',
+        'waitingReason' => 'Pixelforge is at its per-minute limit.',
     ])
         ->and(referencesSent())->toBe([]);
 

@@ -65,8 +65,8 @@ watch(
             >
                 <p class="text-lg font-extrabold">No generations yet</p>
                 <p class="max-w-prose">
-                    Each generation you submit is listed here, newest first,
-                    with its status, its estimate, its price and its image.
+                    Generations appear here as you submit them, newest first,
+                    with live status, estimate, price, and image.
                 </p>
                 <Button
                     type="button"
@@ -106,7 +106,7 @@ watch(
                         v-if="generations.data.length === 0"
                         class="py-6 lg:col-span-full"
                     >
-                        There are no generations on this page.
+                        No generations on this page.
                     </p>
                 </div>
             </Plate>

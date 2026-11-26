@@ -15,7 +15,7 @@ class GenerationEstimateController extends Controller
         try {
             $pricing = GenerationProviderFactory::make(config('lightbox.provider'))->pricing();
         } catch (ProviderException) {
-            return response()->json(['message' => "Pixelforge's prices can't be fetched right now. Try again in a moment."], 503);
+            return response()->json(['message' => "Lightbox couldn't fetch Pixelforge's rates right now. Try again in a moment."], 503);
         }
 
         $estimate = $calculator->estimate(

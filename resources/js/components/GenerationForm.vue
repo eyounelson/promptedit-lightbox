@@ -31,7 +31,7 @@ type Estimate =
     | { state: 'error'; message: string };
 
 const estimateFailedMessage =
-    "The estimate isn't available right now. Try again in a moment.";
+    'Couldn’t load the estimate right now. Try again in a moment.';
 
 const form = useForm({
     prompt: '',
@@ -209,8 +209,8 @@ defineExpose({
             <fieldset class="flex flex-col gap-3">
                 <legend class="text-sm font-medium">Reference images</legend>
                 <p class="-mt-1 text-sm text-muted">
-                    Optional. Up to {{ maxReferenceImages }} image URLs for
-                    Pixelforge to work from.
+                    Optional. Add up to {{ maxReferenceImages }} image URLs
+                    (http or https).
                 </p>
                 <div
                     v-for="(referenceImage, index) in form.reference_images"
@@ -266,7 +266,7 @@ defineExpose({
                 <p class="text-sm font-medium text-paper-muted">Estimate</p>
 
                 <p v-if="estimate.state === 'empty'" class="text-paper-muted">
-                    Write a prompt to see the most this generation can cost.
+                    Write a prompt to see the highest price before you submit.
                 </p>
 
                 <p v-else-if="estimate.state === 'error'" class="text-paper">
@@ -278,7 +278,7 @@ defineExpose({
                     class="flex items-center gap-2 text-paper-muted"
                 >
                     <Spinner />
-                    Working out the estimate…
+                    Calculating the estimate…
                 </p>
 
                 <template v-else>
@@ -309,8 +309,9 @@ defineExpose({
                             Updating the estimate…
                         </template>
                         <template v-else>
-                            The estimate is the most this generation can cost.
-                            You pay the final price once it is successful.
+                            You pay once the generation is successful, never
+                            more than this estimate. Failed generations are
+                            free.
                         </template>
                     </p>
                 </template>

@@ -46,7 +46,7 @@ class GenerationController extends Controller
         try {
             $pricing = GenerationProviderFactory::make(config('lightbox.provider'))->pricing();
         } catch (ProviderException) {
-            return back()->withErrors(['pricing' => "Pixelforge's prices can't be fetched right now, so nothing was created. Try again in a moment."]);
+            return back()->withErrors(['pricing' => "Lightbox couldn't fetch Pixelforge's rates right now, so no generation was created. Try again in a moment."]);
         }
 
         $createGeneration->execute(
@@ -66,7 +66,7 @@ class GenerationController extends Controller
         $isCancelled = DB::transaction(fn (): bool => $cancelGeneration->execute($generation));
 
         if (! $isCancelled) {
-            return back()->withErrors(['cancel' => "This generation has already been sent to Pixelforge, so it can't be cancelled."]);
+            return back()->withErrors(['cancel' => 'This generation has already been sent to Pixelforge.']);
         }
 
         return back();
@@ -88,7 +88,7 @@ class GenerationController extends Controller
             'status' => $generation->status,
             'isFinal' => $generation->status->isFinal(),
             'waitingLine' => match (true) {
-                $isWaitingForPause => "Queued for {$pause->until->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE)}",
+                $isWaitingForPause => "Queued, resumes in {$pause->until->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE)}",
                 $generation->status === GenerationStatus::Queued => 'Queued',
                 default => null,
             },

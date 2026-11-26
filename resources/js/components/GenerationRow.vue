@@ -59,7 +59,7 @@ function cancel(): void {
             target="_blank"
             rel="noopener"
             class="block border-2 border-ink-rule hover:border-paper"
-            :aria-label="`Open the image for: ${generation.prompt}`"
+            :aria-label="`Open image: ${generation.prompt}`"
         >
             <img
                 :src="generation.imageUrl"
@@ -140,7 +140,7 @@ function cancel(): void {
                         v-if="generation.status === 'failed'"
                         class="block text-sm text-paper-muted"
                     >
-                        Nothing paid
+                        Free
                     </span>
                 </dd>
                 <dd v-else class="text-lg text-paper-muted">
@@ -161,7 +161,7 @@ function cancel(): void {
                 variant="inverse"
                 :disabled="isCancelling"
                 :aria-busy="isCancelling"
-                :aria-label="`Cancel the generation: ${generation.prompt}`"
+                :aria-label="`Cancel generation: ${generation.prompt}`"
                 @click="cancel"
             >
                 <Spinner v-if="isCancelling" />
