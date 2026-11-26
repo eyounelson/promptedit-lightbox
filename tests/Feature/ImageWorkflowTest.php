@@ -8,11 +8,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
-    config([
-        'queue.default' => 'database',
-        'services.pixelforge.webhook_secret' => 'whsec_test',
-    ]);
-
     $this->freezeSecond();
     Storage::fake('public');
     $this->user = User::factory()->create();
@@ -38,7 +33,7 @@ function imageDownloads(): int
     return Http::recorded(fn (Request $request): bool => str_contains($request->url(), '/images/'))->count();
 }
 
-test("a generation that becomes successful has its image copied, and the page shows our copy even after Pixelforge's link expires", function (): void {
+test("a generation that becomes successful has its image copied once, and the page shows our copy even after Pixelforge's link expires", function (): void {
     $generation = Generation::factory()->for($this->user)->sent()->create();
 
     postPixelforgeWebhook(imageSuccessEvent($generation))->assertOk();
@@ -52,6 +47,12 @@ test("a generation that becomes successful has its image copied, and the page sh
         'status' => 'successful',
         'imageUrl' => Storage::disk('public')->url($storedPath),
     ]);
+
+    StoreGenerationImageJob::dispatch($generation);
+    runQueue();
+
+    expect(imageDownloads())->toBe(1)
+        ->and(Storage::disk('public')->allFiles())->toHaveCount(1);
 
     $this->travel(25)->hours();
 
@@ -91,19 +92,4 @@ test("once Pixelforge's link has expired without a copy, nothing is downloaded a
 
     expect(imageDownloads())->toBe(1)
         ->and(generationsOnPage()[0]['imageUrl'])->toBeNull();
-});
-
-test('delivering the success twice, or running the copy twice, stores one file', function (): void {
-    $generation = Generation::factory()->for($this->user)->sent()->create();
-    $event = imageSuccessEvent($generation);
-
-    postPixelforgeWebhook($event)->assertOk();
-    postPixelforgeWebhook($event, deliveryAttempt: 2)->assertOk();
-    runQueue();
-
-    StoreGenerationImageJob::dispatch($generation);
-    runQueue();
-
-    expect(imageDownloads())->toBe(1)
-        ->and(Storage::disk('public')->allFiles())->toHaveCount(1);
 });

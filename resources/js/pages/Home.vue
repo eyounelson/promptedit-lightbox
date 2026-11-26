@@ -9,7 +9,7 @@ import heroPhoto from '../../images/landing/hero.jpg';
 
 defineOptions({ layout: LandingLayout });
 
-const headline = 'See the highest price before you generate';
+const headline = 'Estimate the price before you generate';
 
 const estimateBreakdown = [
     { label: 'Text tokens', value: 'up to 14' },
@@ -93,9 +93,10 @@ const laterStages = [
                     <p>
                         Write a prompt, pick a size and quality, and optionally
                         add up to four reference image URLs. Text and reasoning
-                        tokens vary, so Lightbox calculates the highest possible
-                        price from Pixelforge’s rates. Your price never exceeds
-                        that estimate.
+                        tokens vary, so Lightbox calculates the estimate from
+                        Pixelforge’s highest published token counts and rates.
+                        The price comes from the tokens Pixelforge actually
+                        reports; it is usually lower.
                     </p>
                 </div>
 

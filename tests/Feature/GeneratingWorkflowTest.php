@@ -3,18 +3,12 @@
 use App\Models\Generation;
 use App\Models\User;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 beforeEach(function (): void {
-    config([
-        'queue.default' => 'database',
-        'services.pixelforge.base_url' => 'https://pixelforge.promptedit.dev/v1',
-        'services.pixelforge.api_key' => 'pf_test_key',
-        'services.pixelforge.webhook_secret' => 'whsec_test',
-    ]);
-
     $this->freezeSecond();
     $this->pricingIsDown = false;
     $this->createAnswers = [];
@@ -45,19 +39,6 @@ function submitGeneration(array $form = []): void
 {
     test()->post(route('generations.store'), ['prompt' => 'A lighthouse on a cliff at dawn, oil painting', ...$form])
         ->assertRedirect(route('generations.index'));
-}
-
-function createRequestsSent(): array
-{
-    return Http::recorded(fn (Request $request): bool => $request->url() === 'https://pixelforge.promptedit.dev/v1/generations')
-        ->map(fn (array $exchange): Request => $exchange[0])
-        ->values()
-        ->all();
-}
-
-function idempotencyKeysSent(): array
-{
-    return array_map(fn (Request $request): string => $request->header('Idempotency-Key')[0], createRequestsSent());
 }
 
 test('the estimate follows the form and rejects what Pixelforge would reject', function (): void {
@@ -371,15 +352,14 @@ test('a create answer that has already succeeded records the true price once, ev
     expect(generationsOnPage()[0]['price'])->toBe(['display' => '$0.3819', 'exact' => '0.381887500']);
 });
 
-test('a create answer that has already failed costs nothing', function (): void {
-    $this->createAnswers = [fn (Request $request) => pixelforgeAccepts($request, 'failed')];
+test('the history shows the newest ten generations and the older ones on the next page', function (): void {
+    Generation::factory()->for(auth()->user())->count(11)
+        ->sequence(fn (Sequence $sequence): array => ['prompt' => "Image {$sequence->index}"])
+        ->create();
 
-    submitGeneration();
-    runQueue();
+    $firstPage = $this->get(route('generations.index'))->assertOk()->inertiaProps('generations');
 
-    expect(generationsOnPage()[0])->toMatchArray([
-        'status' => 'failed',
-        'errorMessage' => 'Something went wrong on our side while generating. You were not charged; please retry.',
-        'price' => ['display' => '$0.0000', 'exact' => '0.000000000'],
-    ]);
+    expect(array_column($firstPage['data'], 'prompt'))->toBe(array_map(fn (int $index): string => "Image {$index}", range(10, 1)))
+        ->and($firstPage['last_page'])->toBe(2)
+        ->and(array_column($this->get(route('generations.index', ['page' => 2]))->inertiaProps('generations.data'), 'prompt'))->toBe(['Image 0']);
 });

@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -40,10 +39,6 @@ class StoreGenerationImageJob implements ShouldQueue
 
     public function handle(): void
     {
-        if ($this->generation->status !== GenerationStatus::Successful) {
-            return;
-        }
-
         if ($this->generation->image_url === null) {
             return;
         }

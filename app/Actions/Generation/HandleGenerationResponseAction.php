@@ -13,7 +13,7 @@ use App\Services\Pricing\PriceCalculator;
 use App\Support\Money;
 use Illuminate\Support\Facades\Log;
 
-class ApplyGenerationDataAction
+class HandleGenerationResponseAction
 {
     public function __construct(private PriceCalculator $calculator) {}
 
@@ -33,12 +33,6 @@ class ApplyGenerationDataAction
 
         if ($data->rates != RatesData::fromArray($generation->rates)) {
             $this->replaceEstimate($generation, $data->rates);
-        }
-
-        if ($data->status->rank() < $generation->status->rank()) {
-            $generation->save();
-
-            return;
         }
 
         match ($data->status) {

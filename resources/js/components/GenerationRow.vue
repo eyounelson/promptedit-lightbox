@@ -105,14 +105,9 @@ function cancel(): void {
                 <dt class="text-sm text-paper-muted lg:sr-only">Status</dt>
                 <dd>
                     <span
-                        v-if="generation.status === 'failed'"
-                        class="bg-accent-2 px-2 py-1 font-medium text-ink"
-                    >
-                        {{ statusLabels.failed }}
-                    </span>
-                    <span
-                        v-else
                         :class="{
+                            'bg-accent-2 px-2 py-1 font-medium text-ink':
+                                generation.status === 'failed',
                             'text-paper-muted': generation.status === 'queued',
                         }"
                     >
@@ -143,12 +138,7 @@ function cancel(): void {
                         Free
                     </span>
                 </dd>
-                <dd v-else class="text-lg text-paper-muted">
-                    <span aria-hidden="true">—</span>
-                    <span class="sr-only"
-                        >Known once the generation finishes</span
-                    >
-                </dd>
+                <dd v-else class="text-lg text-paper-muted">Not set</dd>
             </div>
         </dl>
 

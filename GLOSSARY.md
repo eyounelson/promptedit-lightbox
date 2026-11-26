@@ -40,8 +40,8 @@ What the user pays for one generation: the provider cost plus the markup.
 _Avoid_: charge, spend, fee, cost
 
 **Estimate**:
-The price quoted before a generation is submitted. It is the most the generation can cost the
-user.
+The price quoted before a generation is submitted: the price at the highest token counts the
+provider documents for that generation.
 _Avoid_: quote, expected price
 
 **Credits**:

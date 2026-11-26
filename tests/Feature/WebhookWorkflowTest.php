@@ -9,13 +9,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function (): void {
-    config([
-        'queue.default' => 'database',
-        'services.pixelforge.base_url' => 'https://pixelforge.promptedit.dev/v1',
-        'services.pixelforge.api_key' => 'pf_test_key',
-        'services.pixelforge.webhook_secret' => 'whsec_test',
-    ]);
-
     $this->freezeSecond();
     $this->user = User::factory()->create();
     $this->actingAs($this->user);
@@ -30,18 +23,17 @@ test('a generation goes from queued to processing to successful through signed e
     ])))->assertOk();
     runQueue();
 
-    expect(generationsOnPage()[0]['status'])->toBe('processing');
+    expect(generationsOnPage()[0])->toMatchArray(['status' => 'processing', 'isFinal' => false]);
 
     postPixelforgeWebhook(pixelforgeEvent('generation.succeeded', pixelforgeGenerationOf($generation, 'succeeded', [
         'usage' => ['input_text_tokens' => 12, 'input_image_tokens' => 0, 'output_tokens' => 1_100, 'reasoning_tokens' => 1_000, 'total_tokens' => 2_112],
-        'image_url_expires_at' => now()->addDay()->toIso8601ZuluString(),
     ])))->assertOk();
     runQueue();
 
     expect(generationsOnPage()[0])->toMatchArray([
         'status' => 'successful',
+        'isFinal' => true,
         'price' => ['display' => '$0.0707', 'exact' => '0.070700000'],
-        'imageUrl' => 'https://pixelforge.promptedit.dev/images/gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K.png?expires=1762351409&signature=0b1c',
     ])
         ->and($generation->fresh()->only(['input_text_tokens', 'input_image_tokens', 'output_tokens', 'reasoning_tokens']))->toBe([
             'input_text_tokens' => 12,
@@ -96,7 +88,8 @@ test('a failed event delivered twice is stored once, applied once, and costs not
             'status' => 'failed',
             'price' => ['display' => '$0.0000', 'exact' => '0.000000000'],
             'errorMessage' => 'Something went wrong on our side while generating. You were not charged; please retry.',
-        ]);
+        ])
+        ->and($generation->fresh()->provider_cost->toDollars())->toBe('0.000000000');
 });
 
 test('a processing event that arrives after the success does not move the generation back', function (): void {

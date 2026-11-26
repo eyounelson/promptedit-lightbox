@@ -3,22 +3,12 @@
 namespace App\Support;
 
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
-use Spatie\MediaLibrary\Support\PathGenerator\PathGenerator;
+use Spatie\MediaLibrary\Support\PathGenerator\DefaultPathGenerator;
 
-class UuidPathGenerator implements PathGenerator
+class UuidPathGenerator extends DefaultPathGenerator
 {
-    public function getPath(Media $media): string
+    protected function getBasePath(Media $media): string
     {
-        return "{$media->uuid}/";
-    }
-
-    public function getPathForConversions(Media $media): string
-    {
-        return "{$media->uuid}/conversions/";
-    }
-
-    public function getPathForResponsiveImages(Media $media): string
-    {
-        return "{$media->uuid}/responsive-images/";
+        return $media->uuid;
     }
 }

@@ -2,7 +2,7 @@
 
 namespace App\Services\Webhooks;
 
-use App\Actions\Generation\ApplyGenerationDataAction;
+use App\Actions\Generation\HandleGenerationResponseAction;
 use App\Data\Generation\GenerationData;
 use App\Enums\WebhookEventType;
 use App\Models\WebhookEvent;
@@ -12,7 +12,7 @@ class PixelforgeWebhook extends AbstractWebhook
 {
     private const int SignatureToleranceSeconds = 300;
 
-    public function __construct(private ApplyGenerationDataAction $applyGenerationData) {}
+    public function __construct(private HandleGenerationResponseAction $handleGenerationResponse) {}
 
     public function verify(Request $request): bool
     {
@@ -63,7 +63,7 @@ class PixelforgeWebhook extends AbstractWebhook
 
     public function handle(WebhookEvent $event): void
     {
-        $this->applyGenerationData->execute($event->provider, GenerationData::fromArray($event->payload['data']['object']));
+        $this->handleGenerationResponse->execute($event->provider, GenerationData::fromArray($event->payload['data']['object']));
     }
 
     /** @return array<string, string> */

@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Actions\Generation\ApplyGenerationDataAction;
+use App\Actions\Generation\HandleGenerationResponseAction;
 use App\Enums\ProviderError;
 use App\Exceptions\ProviderException;
 use App\Models\Generation;
@@ -34,13 +34,9 @@ class SyncGenerationJob implements ShouldQueue
         ];
     }
 
-    public function handle(ApplyGenerationDataAction $applyGenerationData): void
+    public function handle(HandleGenerationResponseAction $handleGenerationResponse): void
     {
         if ($this->generation->status->isFinal()) {
-            return;
-        }
-
-        if ($this->generation->provider_id === null) {
             return;
         }
 
@@ -52,35 +48,15 @@ class SyncGenerationJob implements ShouldQueue
             return;
         }
 
-        DB::transaction(fn () => $applyGenerationData->execute($this->generation->provider, $data));
+        DB::transaction(fn () => $handleGenerationResponse->execute($this->generation->provider, $data));
     }
 
     private function handleRefusal(ProviderException $exception): void
     {
         match ($exception->error) {
             ProviderError::RateLimitExceeded => SendingPause::start($exception->retryAt(), 'Pixelforge is at its per-minute limit.'),
-            ProviderError::NotFound => $this->failAsUnknownToProvider($exception),
-            ProviderError::InvalidApiKey => report($exception),
+            ProviderError::NotFound, ProviderError::InvalidApiKey => report($exception),
             default => null,
         };
-    }
-
-    private function failAsUnknownToProvider(ProviderException $exception): void
-    {
-        report($exception);
-
-        DB::transaction(function (): void {
-            $generation = Generation::query()
-                ->lockForUpdate()
-                ->findOrFail($this->generation->id);
-
-            if ($generation->status->isFinal()) {
-                return;
-            }
-
-            $generation->markAsFailed(ProviderError::NotFound->value, 'Pixelforge has no record of this generation. It costs nothing; try submitting it again.');
-        });
-
-        SendGenerationsJob::dispatch();
     }
 }

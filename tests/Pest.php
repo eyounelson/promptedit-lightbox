@@ -2,6 +2,7 @@
 
 use App\Models\Generation;
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -33,7 +34,11 @@ function pixelforgeGenerationOf(Generation $generation, string $status, array $a
 
 function pixelforgeError(string $code, int $status, ?int $retryAfter = null): PromiseInterface
 {
-    return Http::response(pixelforgeFixture('errors')[$code], $status, array_filter(['Retry-After' => $retryAfter]));
+    return Http::response(
+        ['error' => ['code' => $code, 'message' => "Pixelforge refused the request with {$code}."]],
+        $status,
+        array_filter(['Retry-After' => $retryAfter]),
+    );
 }
 
 function pixelforgeEvent(string $type, array $generation = []): array
@@ -67,6 +72,19 @@ function postPixelforgeWebhook(array $event, int $deliveryAttempt = 1, ?string $
         'HTTP_PIXELFORGE_DELIVERY_ATTEMPT' => (string) $deliveryAttempt,
         'HTTP_PIXELFORGE_SIGNATURE' => $signature ?? pixelforgeSignature($body),
     ], content: $body);
+}
+
+function createRequestsSent(): array
+{
+    return Http::recorded(fn (Request $request): bool => $request->url() === 'https://pixelforge.promptedit.dev/v1/generations')
+        ->map(fn (array $exchange): Request => $exchange[0])
+        ->values()
+        ->all();
+}
+
+function idempotencyKeysSent(): array
+{
+    return array_map(fn (Request $request): string => $request->header('Idempotency-Key')[0], createRequestsSent());
 }
 
 function runQueue(): void

@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Actions\Generation\ApplyGenerationDataAction;
+use App\Actions\Generation\HandleGenerationResponseAction;
 use App\Enums\GenerationStatus;
 use App\Enums\ProviderError;
 use App\Exceptions\ProviderException;
@@ -31,13 +31,13 @@ class SendGenerationsJob implements ShouldQueue
         $this->onQueue('generations');
     }
 
-    public function handle(ApplyGenerationDataAction $applyGenerationData): void
+    public function handle(HandleGenerationResponseAction $handleGenerationResponse): void
     {
         Cache::lock('generations.sender', self::SenderLockSeconds)
-            ->get(fn () => $this->sendWaitingGenerations($applyGenerationData));
+            ->get(fn () => $this->sendWaitingGenerations($handleGenerationResponse));
     }
 
-    private function sendWaitingGenerations(ApplyGenerationDataAction $applyGenerationData): void
+    private function sendWaitingGenerations(HandleGenerationResponseAction $handleGenerationResponse): void
     {
         while (SendingPause::current() === null) {
             $unanswered = $this->unansweredGeneration();
@@ -47,7 +47,7 @@ class SendGenerationsJob implements ShouldQueue
                 return;
             }
 
-            $this->send($generation, $applyGenerationData, keepClaim: $unanswered !== null);
+            $this->send($generation, $handleGenerationResponse, keepClaim: $unanswered !== null);
         }
     }
 
@@ -91,7 +91,7 @@ class SendGenerationsJob implements ShouldQueue
         return $generationsAtProvider >= config('services.pixelforge.concurrency');
     }
 
-    private function send(Generation $generation, ApplyGenerationDataAction $applyGenerationData, bool $keepClaim): void
+    private function send(Generation $generation, HandleGenerationResponseAction $handleGenerationResponse, bool $keepClaim): void
     {
         try {
             $data = GenerationProviderFactory::make($generation->provider)->create($generation);
@@ -103,7 +103,7 @@ class SendGenerationsJob implements ShouldQueue
 
         $generation->update(['send_attempts' => 0]);
 
-        DB::transaction(fn () => $applyGenerationData->execute($generation->provider, $data));
+        DB::transaction(fn () => $handleGenerationResponse->execute($generation->provider, $data));
     }
 
     private function handleRefusal(Generation $generation, ProviderException $exception, bool $keepClaim): void

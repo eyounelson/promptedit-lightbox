@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { Textarea } from '@/components/ui/textarea';
 import type { EstimateAmounts } from '@/types';
 
 const props = defineProps<{
@@ -61,15 +60,32 @@ const shownAmounts = computed(() =>
         : null,
 );
 
+function filledReferenceImages(): string[] {
+    return form.reference_images.filter((url) => url.trim() !== '');
+}
+
 function estimateFields() {
     return {
         prompt: form.prompt,
         size: form.size,
         quality: form.quality,
-        reference_images: form.reference_images.filter(
-            (url) => url.trim() !== '',
-        ),
+        reference_images: filledReferenceImages(),
     };
+}
+
+function httpExceptionMessage(response: {
+    status: number;
+    data: string;
+}): string {
+    if (response.status !== 503) {
+        return estimateFailedMessage;
+    }
+
+    try {
+        return JSON.parse(response.data).message ?? estimateFailedMessage;
+    } catch {
+        return estimateFailedMessage;
+    }
 }
 
 const requestEstimate = useDebounceFn(() => {
@@ -91,10 +107,7 @@ const requestEstimate = useDebounceFn(() => {
             onHttpException: (response) => {
                 estimate.value = {
                     state: 'error',
-                    message:
-                        response.status === 503
-                            ? JSON.parse(response.data).message
-                            : estimateFailedMessage,
+                    message: httpExceptionMessage(response),
                 };
             },
             onNetworkError: () => {
@@ -138,6 +151,7 @@ function submit(): void {
     }
 
     pricingError.value = null;
+    form.reference_images = filledReferenceImages();
 
     form.post(GenerationController.store.url(), {
         preserveScroll: true,
@@ -163,9 +177,10 @@ defineExpose({
         <div class="flex flex-col gap-8 lg:col-span-7">
             <div class="flex flex-col gap-2">
                 <Label for="prompt">Prompt</Label>
-                <Textarea
+                <textarea
                     id="prompt"
                     v-model="form.prompt"
+                    class="min-h-32 w-full min-w-0 resize-y border-2 border-input bg-paper-3 px-3 py-2 text-md text-foreground placeholder:text-muted-foreground hover:bg-background focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-destructive"
                     name="prompt"
                     rows="5"
                     aria-describedby="prompt-length prompt-error"
@@ -266,7 +281,7 @@ defineExpose({
                 <p class="text-sm font-medium text-paper-muted">Estimate</p>
 
                 <p v-if="estimate.state === 'empty'" class="text-paper-muted">
-                    Write a prompt to see the highest price before you submit.
+                    Write a prompt to see the estimated price before you submit.
                 </p>
 
                 <p v-else-if="estimate.state === 'error'" class="text-paper">
@@ -309,9 +324,10 @@ defineExpose({
                             Updating the estimate…
                         </template>
                         <template v-else>
-                            You pay once the generation is successful, never
-                            more than this estimate. Failed generations are
-                            free.
+                            Estimated from Pixelforge’s highest published token
+                            counts. Once the generation is successful, the price
+                            comes from the tokens Pixelforge reports; it is
+                            usually lower. Failed generations are free.
                         </template>
                     </p>
                 </template>

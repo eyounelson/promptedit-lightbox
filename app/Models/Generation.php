@@ -87,17 +87,8 @@ class Generation extends Model implements HasMedia
 
     public function displayImageUrl(): ?string
     {
-        $storedImage = $this->getFirstMedia(self::ImageCollection);
-
-        if ($storedImage !== null) {
-            return $storedImage->getUrl();
-        }
-
-        if ($this->image_url_expires_at?->isFuture()) {
-            return $this->image_url;
-        }
-
-        return null;
+        return $this->getFirstMedia(self::ImageCollection)?->getUrl()
+            ?? ($this->image_url_expires_at?->isFuture() ? $this->image_url : null);
     }
 
     public function markAsFailed(string $errorCode, string $errorMessage): void

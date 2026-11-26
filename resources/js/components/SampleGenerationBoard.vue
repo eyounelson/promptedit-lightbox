@@ -124,7 +124,7 @@ const columns = 'md:grid md:grid-cols-12 md:items-baseline md:gap-8';
                                 Free
                             </span>
                         </dd>
-                        <dd v-else class="text-paper-muted">Pending</dd>
+                        <dd v-else class="text-paper-muted">Not set</dd>
                     </div>
                 </dl>
             </li>
