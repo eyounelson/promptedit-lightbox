@@ -1,0 +1,331 @@
+<script setup lang="ts">
+import { useForm, useHttp } from '@inertiajs/vue3';
+import { useDebounceFn } from '@vueuse/core';
+import { computed, nextTick, ref, watch } from 'vue';
+import GenerationController from '@/actions/App/Http/Controllers/GenerationController';
+import GenerationEstimateController from '@/actions/App/Http/Controllers/GenerationEstimateController';
+import ChoiceCells from '@/components/ChoiceCells.vue';
+import InputError from '@/components/InputError.vue';
+import MoneyAmount from '@/components/MoneyAmount.vue';
+import Plate from '@/components/Plate.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
+import type { EstimateAmounts } from '@/types';
+
+const props = defineProps<{
+    sizes: string[];
+    defaultSize: string;
+    qualities: string[];
+    defaultQuality: string;
+    maxPromptLength: number;
+    maxReferenceImages: number;
+}>();
+
+type Estimate =
+    | { state: 'empty' }
+    | { state: 'loading'; amounts: EstimateAmounts | null }
+    | { state: 'ready'; amounts: EstimateAmounts }
+    | { state: 'error'; message: string };
+
+const estimateFailedMessage =
+    "The estimate isn't available right now. Try again in a moment.";
+
+const form = useForm({
+    prompt: '',
+    size: props.defaultSize,
+    quality: props.defaultQuality,
+    reference_images: [] as string[],
+});
+
+const pricingError = ref<string | null>(null);
+const estimate = ref<Estimate>({ state: 'empty' });
+const estimateRequest = useHttp<object, EstimateAmounts>({}).transform(
+    estimateFields,
+);
+
+const promptLength = computed(() => [...form.prompt].length);
+const isPromptTooLong = computed(
+    () => promptLength.value > props.maxPromptLength,
+);
+const promptLengthText = computed(() => {
+    const count = `${promptLength.value.toLocaleString('en-US')} of ${props.maxPromptLength.toLocaleString('en-US')} characters`;
+
+    return isPromptTooLong.value ? `${count}, too long` : count;
+});
+const shownAmounts = computed(() =>
+    estimate.value.state === 'ready' || estimate.value.state === 'loading'
+        ? estimate.value.amounts
+        : null,
+);
+
+function estimateFields() {
+    return {
+        prompt: form.prompt,
+        size: form.size,
+        quality: form.quality,
+        reference_images: form.reference_images.filter(
+            (url) => url.trim() !== '',
+        ),
+    };
+}
+
+const requestEstimate = useDebounceFn(() => {
+    if (estimate.value.state !== 'loading') {
+        return;
+    }
+
+    estimateRequest
+        .post(GenerationEstimateController.url(), {
+            onSuccess: (amounts) => {
+                estimate.value = { state: 'ready', amounts };
+            },
+            onError: (errors) => {
+                estimate.value = {
+                    state: 'error',
+                    message: Object.values(errors)[0],
+                };
+            },
+            onHttpException: (response) => {
+                estimate.value = {
+                    state: 'error',
+                    message:
+                        response.status === 503
+                            ? JSON.parse(response.data).message
+                            : estimateFailedMessage,
+                };
+            },
+            onNetworkError: () => {
+                estimate.value = {
+                    state: 'error',
+                    message: estimateFailedMessage,
+                };
+            },
+        })
+        .catch(() => {});
+}, 300);
+
+watch(estimateFields, () => {
+    estimateRequest.cancel();
+
+    if (form.prompt.trim() === '') {
+        estimate.value = { state: 'empty' };
+
+        return;
+    }
+
+    estimate.value = { state: 'loading', amounts: shownAmounts.value };
+    requestEstimate();
+});
+
+async function addReferenceImage(): Promise<void> {
+    form.reference_images.push('');
+    await nextTick();
+    document
+        .getElementById(`reference_images.${form.reference_images.length - 1}`)
+        ?.focus();
+}
+
+function removeReferenceImage(index: number): void {
+    form.reference_images.splice(index, 1);
+}
+
+function submit(): void {
+    if (form.processing) {
+        return;
+    }
+
+    pricingError.value = null;
+
+    form.post(GenerationController.store.url(), {
+        preserveScroll: true,
+        onSuccess: () => form.reset(),
+        onError: (errors) => {
+            pricingError.value = errors.pricing ?? null;
+            document.getElementById(Object.keys(errors)[0])?.focus();
+        },
+    });
+}
+
+defineExpose({
+    focusPrompt: () => document.getElementById('prompt')?.focus(),
+});
+</script>
+
+<template>
+    <form
+        class="grid gap-x-8 gap-y-10 lg:grid-cols-12"
+        novalidate
+        @submit.prevent="submit"
+    >
+        <div class="flex flex-col gap-8 lg:col-span-7">
+            <div class="flex flex-col gap-2">
+                <Label for="prompt">Prompt</Label>
+                <Textarea
+                    id="prompt"
+                    v-model="form.prompt"
+                    name="prompt"
+                    rows="5"
+                    aria-describedby="prompt-length prompt-error"
+                    :aria-invalid="
+                        Boolean(form.errors.prompt) || isPromptTooLong
+                    "
+                />
+                <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
+                    <InputError
+                        id="prompt-error"
+                        :message="form.errors.prompt"
+                    />
+                    <p
+                        id="prompt-length"
+                        class="ml-auto text-sm text-muted"
+                        :class="{ 'text-destructive': isPromptTooLong }"
+                    >
+                        {{ promptLengthText }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-x-10 gap-y-6">
+                <ChoiceCells
+                    v-model="form.size"
+                    legend="Size"
+                    name="size"
+                    :options="sizes"
+                />
+                <ChoiceCells
+                    v-model="form.quality"
+                    legend="Quality"
+                    name="quality"
+                    :options="qualities"
+                    v-slot="{ option }"
+                >
+                    <span class="capitalize">{{ option }}</span>
+                </ChoiceCells>
+            </div>
+
+            <fieldset class="flex flex-col gap-3">
+                <legend class="text-sm font-medium">Reference images</legend>
+                <p class="-mt-1 text-sm text-muted">
+                    Optional. Up to {{ maxReferenceImages }} image URLs for
+                    Pixelforge to work from.
+                </p>
+                <div
+                    v-for="(referenceImage, index) in form.reference_images"
+                    :key="index"
+                    class="flex flex-col gap-2"
+                >
+                    <div class="flex gap-2">
+                        <Input
+                            :id="`reference_images.${index}`"
+                            v-model="form.reference_images[index]"
+                            type="url"
+                            inputmode="url"
+                            :name="`reference_images[${index}]`"
+                            :aria-label="`Reference image URL ${index + 1}`"
+                            :aria-invalid="
+                                Boolean(
+                                    form.errors[`reference_images.${index}`],
+                                )
+                            "
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            :aria-label="`Remove reference image ${index + 1}`"
+                            @click="removeReferenceImage(index)"
+                        >
+                            Remove
+                        </Button>
+                    </div>
+                    <InputError
+                        :message="form.errors[`reference_images.${index}`]"
+                    />
+                </div>
+                <InputError :message="form.errors.reference_images" />
+                <Button
+                    v-if="form.reference_images.length < maxReferenceImages"
+                    type="button"
+                    variant="outline"
+                    class="self-start"
+                    @click="addReferenceImage"
+                >
+                    Add a reference image
+                </Button>
+            </fieldset>
+        </div>
+
+        <div class="flex flex-col gap-4 lg:col-span-5">
+            <Plate
+                class="flex min-h-56 flex-col gap-4"
+                aria-live="polite"
+                :aria-busy="estimate.state === 'loading'"
+            >
+                <p class="text-sm font-medium text-paper-muted">Estimate</p>
+
+                <p v-if="estimate.state === 'empty'" class="text-paper-muted">
+                    Write a prompt to see the most this generation can cost.
+                </p>
+
+                <p v-else-if="estimate.state === 'error'" class="text-paper">
+                    {{ estimate.message }}
+                </p>
+
+                <p
+                    v-else-if="!shownAmounts"
+                    class="flex items-center gap-2 text-paper-muted"
+                >
+                    <Spinner />
+                    Working out the estimate…
+                </p>
+
+                <template v-else>
+                    <div
+                        class="flex flex-wrap items-end gap-x-6 gap-y-2"
+                        :class="{ 'opacity-55': estimate.state === 'loading' }"
+                    >
+                        <p
+                            class="text-display-s leading-none font-extrabold tracking-display text-accent-2"
+                        >
+                            <span
+                                class="block text-sm font-medium tracking-normal text-paper-muted"
+                            >
+                                Up to
+                            </span>
+                            <MoneyAmount :amount="shownAmounts.estimate" />
+                        </p>
+                        <p class="text-paper-muted">
+                            Lowest
+                            <MoneyAmount
+                                class="font-extrabold text-paper"
+                                :amount="shownAmounts.lowest"
+                            />
+                        </p>
+                    </div>
+                    <p class="text-sm text-paper-muted">
+                        <template v-if="estimate.state === 'loading'">
+                            Updating the estimate…
+                        </template>
+                        <template v-else>
+                            The estimate is the most this generation can cost.
+                            You pay the final price once it is successful.
+                        </template>
+                    </p>
+                </template>
+            </Plate>
+
+            <InputError role="alert" :message="pricingError ?? undefined" />
+
+            <Button
+                type="submit"
+                :disabled="form.processing"
+                :aria-busy="form.processing"
+            >
+                <Spinner v-if="form.processing" />
+                Generate
+            </Button>
+        </div>
+    </form>
+</template>

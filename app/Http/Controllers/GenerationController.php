@@ -30,11 +30,13 @@ class GenerationController extends Controller
             'defaultSize' => GenerationSize::Default,
             'qualities' => GenerationQuality::cases(),
             'defaultQuality' => GenerationQuality::Default,
+            'maxPromptLength' => GenerationRequest::MaxPromptLength,
+            'maxReferenceImages' => GenerationRequest::MaxReferenceImages,
             'generations' => $request->user()
                 ->generations()
                 ->latest('id')
-                ->get()
-                ->map(fn (Generation $generation): array => $this->present($generation, $pause)),
+                ->paginate(10)
+                ->through(fn (Generation $generation): array => $this->present($generation, $pause)),
         ]);
     }
 
@@ -83,6 +85,7 @@ class GenerationController extends Controller
             'quality' => $generation->quality,
             'referenceImages' => $generation->reference_images,
             'status' => $generation->status,
+            'isFinal' => $generation->status->isFinal(),
             'waitingLine' => match (true) {
                 $isWaitingForPause => "Queued for {$pause->until->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE)}",
                 $generation->status === GenerationStatus::Queued => 'Queued',
@@ -91,6 +94,7 @@ class GenerationController extends Controller
             'waitingReason' => $isWaitingForPause ? $pause->reason : null,
             'estimate' => $generation->estimate,
             'price' => $generation->price,
+            'imageUrl' => $generation->displayImageUrl(),
             'errorMessage' => $generation->error_message,
             'canBeCancelled' => $generation->canBeCancelled(),
         ];

@@ -12,6 +12,8 @@ export const buttonVariants = cva(
           "border-primary bg-primary text-primary-foreground hover:border-foreground hover:bg-foreground",
         outline:
           "border-foreground bg-transparent text-foreground hover:bg-foreground hover:text-background",
+        inverse:
+          "border-paper bg-transparent text-paper hover:bg-paper hover:text-ink",
         link: "border-transparent text-foreground underline underline-offset-4 hover:text-primary",
       },
       size: {

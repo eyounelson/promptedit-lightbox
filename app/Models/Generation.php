@@ -75,6 +75,15 @@ class Generation extends Model
         return $this->status === GenerationStatus::Queued && $this->submitted_at === null;
     }
 
+    public function displayImageUrl(): ?string
+    {
+        if ($this->image_url_expires_at?->isFuture()) {
+            return $this->image_url;
+        }
+
+        return null;
+    }
+
     public function markAsFailed(string $errorCode, string $errorMessage): void
     {
         $this->update([

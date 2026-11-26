@@ -70,7 +70,7 @@ function runQueue(): void
 
 function generationsOnPage(): array
 {
-    return test()->get(route('generations.index'))->assertOk()->inertiaProps('generations');
+    return test()->get(route('generations.index'))->assertOk()->inertiaProps('generations.data');
 }
 
 function createRequestsSent(): array
