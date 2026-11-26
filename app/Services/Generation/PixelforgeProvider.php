@@ -11,6 +11,7 @@ use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Queue\Middleware\RateLimited;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -57,6 +58,16 @@ class PixelforgeProvider implements GenerationProviderContract
             ->get("generations/{$generation->provider_id}"));
 
         return GenerationData::fromArray($retrieved);
+    }
+
+    public function concurrentGenerations(): int
+    {
+        return config('services.pixelforge.concurrency');
+    }
+
+    public function apiRateLimiter(): ?RateLimited
+    {
+        return new RateLimited('pixelforge-api-limit');
     }
 
     /**

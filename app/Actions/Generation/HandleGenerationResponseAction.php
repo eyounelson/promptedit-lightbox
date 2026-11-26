@@ -5,7 +5,6 @@ namespace App\Actions\Generation;
 use App\Data\Generation\GenerationData;
 use App\Data\Generation\RatesData;
 use App\Enums\GenerationStatus;
-use App\Jobs\SendGenerationsJob;
 use App\Jobs\StoreGenerationImageJob;
 use App\Models\Generation;
 use App\Services\Generation\GenerationProviderFactory;
@@ -44,10 +43,6 @@ class HandleGenerationResponseAction
 
         $generation->synced_at = now();
         $generation->save();
-
-        if ($generation->status->isFinal()) {
-            SendGenerationsJob::dispatch()->afterCommit();
-        }
 
         if ($generation->status === GenerationStatus::Successful) {
             StoreGenerationImageJob::dispatch($generation)->afterCommit();

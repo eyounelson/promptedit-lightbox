@@ -7,7 +7,6 @@ use App\Enums\ProviderError;
 use App\Exceptions\ProviderException;
 use App\Models\Generation;
 use App\Services\Generation\GenerationProviderFactory;
-use App\Services\Generation\SendingPause;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -27,11 +26,12 @@ class SyncGenerationJob implements ShouldQueue
     /** @return array<int, object> */
     public function middleware(): array
     {
-        return [
+        return array_filter([
             (new WithoutOverlapping((string) $this->generation->id))
                 ->dontRelease()
                 ->expireAfter(self::OverlapLockSeconds),
-        ];
+            GenerationProviderFactory::make($this->generation->provider)->apiRateLimiter()?->dontRelease(),
+        ]);
     }
 
     public function handle(HandleGenerationResponseAction $handleGenerationResponse): void
@@ -54,7 +54,6 @@ class SyncGenerationJob implements ShouldQueue
     private function handleRefusal(ProviderException $exception): void
     {
         match ($exception->error) {
-            ProviderError::RateLimitExceeded => SendingPause::start($exception->retryAt(), 'Pixelforge is at its per-minute limit.'),
             ProviderError::NotFound, ProviderError::InvalidApiKey => report($exception),
             default => null,
         };

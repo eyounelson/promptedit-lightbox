@@ -2,6 +2,7 @@
 
 use App\Models\Generation;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Http\Client\Request;
@@ -115,24 +116,34 @@ test('a submitted generation waits in the queue, then goes to Pixelforge with it
         ]);
 });
 
-test('a limit answer holds the generation in the queue until the time Pixelforge gives, then it goes', function (PromiseInterface $limitAnswer, string $waitingLine, string $waitingReason, string $resumesAt): void {
+test('a limit answer holds the generation until the stated time and not before, then sends it', function (PromiseInterface $limitAnswer, string $waitingLine, string $waitingReason, string $resumesAt): void {
     $this->travelTo('2026-11-25 22:00:00');
     $this->createAnswers = [$limitAnswer];
 
     submitGeneration();
     runQueue();
 
-    expect(generationsOnPage()[0])->toMatchArray([
+    [$generation] = generationsOnPage();
+
+    expect($generation)->toMatchArray([
         'status' => 'queued',
         'waitingLine' => $waitingLine,
         'waitingReason' => $waitingReason,
-        'canBeCancelled' => true,
+        'canBeCancelled' => false,
     ]);
+
+    $this->delete(route('generations.destroy', $generation['reference']))
+        ->assertSessionHasErrors(['cancel' => 'Lightbox has already started sending this generation to Pixelforge.']);
+
+    $this->travelTo(CarbonImmutable::parse($resumesAt)->subSecond());
+    runQueue();
+
+    expect(idempotencyKeysSent())->toHaveCount(1);
 
     $this->travelTo($resumesAt);
     runQueue();
 
-    expect(idempotencyKeysSent())->toHaveCount(2)
+    expect(idempotencyKeysSent())->toBe([$generation['reference'], $generation['reference']])
         ->and(generationsOnPage()[0])->toMatchArray([
             'waitingLine' => 'Queued',
             'waitingReason' => null,
@@ -188,85 +199,34 @@ test('a prompt Pixelforge blocks fails at once without charging', function (): v
         ]);
 });
 
-test('a generation whose sending timed out stays claimed and is sent again with the same key before newer ones', function (): void {
+test('a generation whose sending timed out is sent again with the same key', function (): void {
     $this->createAnswers = [Http::failedConnection()];
 
-    submitGeneration(['prompt' => 'The first image']);
-    runQueue();
-
-    expect(generationsOnPage()[0])->toMatchArray([
-        'status' => 'queued',
-        'waitingLine' => 'Queued, resumes in 10 seconds',
-        'waitingReason' => "Pixelforge isn't responding.",
-        'canBeCancelled' => false,
-    ]);
-
-    submitGeneration(['prompt' => 'The second image']);
-
-    $this->travel(10)->seconds();
-    runQueue();
-
-    [$second, $first] = generationsOnPage();
-
-    expect(idempotencyKeysSent())->toBe([$first['reference'], $first['reference'], $second['reference']]);
-});
-
-test('a generation whose send timed out keeps its claim through rate limit and overloaded answers until Pixelforge replays it', function (): void {
-    $this->createAnswers = [
-        Http::failedConnection(),
-        fn () => pixelforgeError('rate_limit_exceeded', 429, retryAfter: 20),
-        fn () => pixelforgeError('overloaded', 503, retryAfter: 2),
-        fn (Request $request) => pixelforgeAccepts($request, 'succeeded'),
-    ];
-
     submitGeneration();
-    runQueue();
-
-    $this->travel(10)->seconds();
     runQueue();
 
     [$generation] = generationsOnPage();
 
     expect($generation)->toMatchArray([
         'status' => 'queued',
-        'waitingLine' => 'Queued, resumes in 20 seconds',
-        'waitingReason' => 'Pixelforge is at its per-minute limit.',
+        'waitingLine' => 'Queued, resumes in 10 seconds',
+        'waitingReason' => "Pixelforge isn't responding.",
         'canBeCancelled' => false,
     ]);
 
-    $this->delete(route('generations.destroy', $generation['reference']))
-        ->assertSessionHasErrors(['cancel' => 'This generation has already been sent to Pixelforge.']);
-
-    $this->travel(20)->seconds();
+    $this->travel(10)->seconds();
     runQueue();
 
-    expect(generationsOnPage()[0])->toMatchArray(['waitingReason' => 'Pixelforge is overloaded.', 'canBeCancelled' => false])
-        ->and(Generation::sole()->send_attempts)->toBe(0);
-
-    $this->travel(2)->seconds();
-    runQueue();
-
-    expect(idempotencyKeysSent())->toBe(array_fill(0, 4, $generation['reference']))
+    expect(idempotencyKeysSent())->toBe([$generation['reference'], $generation['reference']])
         ->and(generationsOnPage()[0])->toMatchArray([
-            'status' => 'successful',
-            'price' => ['display' => '$0.3819', 'exact' => '0.381887500'],
+            'waitingLine' => 'Queued',
+            'waitingReason' => null,
         ]);
 });
 
-test('sending resumes at the second a pause ends, even when the pause began part-way through a second', function (): void {
-    $this->travelTo('2026-11-25 22:00:00.500');
-    $this->createAnswers = [pixelforgeError('rate_limit_exceeded', 429, retryAfter: 5)];
+test('a fourth generation waits for a free slot without spending the rate limit, can be cancelled while it waits, and goes once one finishes', function (): void {
+    config(['services.pixelforge.requests_per_minute' => 4]);
 
-    submitGeneration();
-    runQueue();
-
-    $this->travelTo('2026-11-25 22:00:05');
-    runQueue();
-
-    expect(idempotencyKeysSent())->toHaveCount(2);
-});
-
-test('a fourth generation waits for a free slot, can be cancelled while it waits, and goes when one finishes', function (): void {
     foreach (range(1, 5) as $number) {
         submitGeneration(['prompt' => "Image {$number}"]);
     }
@@ -281,12 +241,15 @@ test('a fourth generation waits for a free slot, can be cancelled while it waits
 
     $this->delete(route('generations.destroy', $fifth['reference']))->assertSessionHasNoErrors();
     $this->delete(route('generations.destroy', $first['reference']))
-        ->assertSessionHasErrors(['cancel' => 'This generation has already been sent to Pixelforge.']);
+        ->assertSessionHasErrors(['cancel' => 'Lightbox has already started sending this generation to Pixelforge.']);
 
     postPixelforgeWebhook(pixelforgeEvent('generation.succeeded', pixelforgeGeneration('succeeded', [
         'id' => "gen_{$first['reference']}",
         'metadata' => ['reference' => $first['reference']],
     ])))->assertOk();
+    runQueue();
+
+    $this->travel(5)->seconds();
     runQueue();
 
     [$fifth, , , , $first] = generationsOnPage();
@@ -299,6 +262,23 @@ test('a fourth generation waits for a free slot, can be cancelled while it waits
             'price' => ['display' => '$0.0000', 'exact' => '0.000000000'],
         ])
         ->and($first['status'])->toBe('successful');
+});
+
+test("the provider's rate limiter holds back sends beyond the configured per-minute limit", function (): void {
+    config(['services.pixelforge.requests_per_minute' => 2]);
+
+    foreach (range(1, 3) as $number) {
+        submitGeneration(['prompt' => "Image {$number}"]);
+    }
+
+    runQueue();
+
+    expect(idempotencyKeysSent())->toHaveCount(2);
+
+    $this->travel(63)->seconds();
+    runQueue();
+
+    expect(idempotencyKeysSent())->toHaveCount(3);
 });
 
 test("a user can neither see nor cancel another user's generation", function (): void {

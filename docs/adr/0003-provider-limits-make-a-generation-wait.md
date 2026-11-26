@@ -5,18 +5,21 @@ whole account. Reaching a limit says nothing about the user's generation, so it 
 is sent when the limit allows, even if that is the next day. A generation fails only when the
 provider definitely refuses it, or is overloaded several times in a row.
 
-To avoid spending the per-minute limit on retries, the app counts its own generations at the
-provider and sends the oldest waiting one only when a slot is free. A limit response pauses all
-sending until the time the provider gives.
+Each generation has its own send job. The provider declares its limits: how many generations it
+runs at once, and a rate limit that every job calling its API goes through. A job that is refused
+for now records when it will try again and why, then releases itself until that time.
 
 ## Considered Options
 
-- **Retry each generation on a timer and give up after a while.** Simpler, but every retry counts
-  against the per-minute limit, and a user's generation would fail for a reason they cannot fix.
+- **One job that drains a waiting line, with a shared pause.** It makes fewer requests when many
+  generations wait, because one refusal stops all sending. It was built first and replaced: the
+  claim, release and pause rules were harder to explain than the requests they saved.
 
 ## Consequences
 
-- A waiting generation keeps its estimate reserved, so a user can cancel one that has not been
-  sent yet.
-- The count is only a guide: other environments share the account, so the provider's own limit
-  response still has to be handled.
+- A generation can be cancelled only before its first send attempt. After that the provider may
+  hold it, even when the answer was a refusal or was lost.
+- Every waiting generation asks the provider for itself, so several of them waiting on one limit
+  cost one request each per retry.
+- Other environments share the account, so the provider's own limit answers still have to be
+  handled, whatever the app counts.

@@ -33,6 +33,8 @@ return new class extends Migration
             $table->string('error_code')->nullable();
             $table->string('error_message')->nullable();
             $table->unsignedTinyInteger('send_attempts')->default(0);
+            $table->timestamp('waiting_until')->nullable();
+            $table->string('waiting_reason')->nullable();
             $table->json('metadata')->nullable();
             $table->timestamp('submitted_at')->nullable();
             $table->timestamp('started_at')->nullable();
@@ -42,7 +44,7 @@ return new class extends Migration
 
             $table->unique(['provider', 'provider_id']);
             $table->index(['user_id', 'id']);
-            $table->index(['status', 'submitted_at']);
+            $table->index(['status', 'provider_id']);
             $table->index('completed_at');
         });
     }

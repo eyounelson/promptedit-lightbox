@@ -11,7 +11,6 @@ use App\Exceptions\ProviderException;
 use App\Http\Requests\GenerationRequest;
 use App\Models\Generation;
 use App\Services\Generation\GenerationProviderFactory;
-use App\Services\Generation\SendingPause;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,8 +22,6 @@ class GenerationController extends Controller
 {
     public function index(Request $request): Response
     {
-        $pause = SendingPause::current();
-
         return Inertia::render('generations/Index', [
             'sizes' => GenerationSize::cases(),
             'defaultSize' => GenerationSize::Default,
@@ -37,7 +34,7 @@ class GenerationController extends Controller
                 ->with('media')
                 ->latest('id')
                 ->paginate(10)
-                ->through(fn (Generation $generation): array => $this->present($generation, $pause)),
+                ->through(fn (Generation $generation): array => $this->present($generation)),
         ]);
     }
 
@@ -66,18 +63,20 @@ class GenerationController extends Controller
         $isCancelled = DB::transaction(fn (): bool => $cancelGeneration->execute($generation));
 
         if (! $isCancelled) {
-            return back()->withErrors(['cancel' => 'This generation has already been sent to Pixelforge.']);
+            return back()->withErrors(['cancel' => 'Lightbox has already started sending this generation to Pixelforge.']);
         }
 
         return back();
     }
 
     /** @return array<string, mixed> */
-    private function present(Generation $generation, ?SendingPause $pause): array
+    private function present(Generation $generation): array
     {
-        $isWaitingForPause = $pause !== null
-            && $generation->status === GenerationStatus::Queued
-            && $generation->provider_id === null;
+        $waitingUntil = $generation->status === GenerationStatus::Queued
+            && $generation->provider_id === null
+            && $generation->waiting_until?->isFuture()
+            ? $generation->waiting_until
+            : null;
 
         return [
             'reference' => $generation->reference,
@@ -88,11 +87,11 @@ class GenerationController extends Controller
             'status' => $generation->status,
             'isFinal' => $generation->status->isFinal(),
             'waitingLine' => match (true) {
-                $isWaitingForPause => "Queued, resumes in {$pause->until->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE)}",
+                $waitingUntil !== null => "Queued, resumes in {$waitingUntil->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE)}",
                 $generation->status === GenerationStatus::Queued => 'Queued',
                 default => null,
             },
-            'waitingReason' => $isWaitingForPause ? $pause->reason : null,
+            'waitingReason' => $waitingUntil !== null ? $generation->waiting_reason : null,
             'estimate' => $generation->estimate,
             'price' => $generation->price,
             'imageUrl' => $generation->displayImageUrl(),

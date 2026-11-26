@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use App\Enums\GenerationStatus;
 use App\Jobs\ProcessWebhookEventJob;
-use App\Jobs\SendGenerationsJob;
 use App\Jobs\StoreGenerationImageJob;
 use App\Jobs\SyncGenerationJob;
 use App\Models\Generation;
@@ -15,7 +14,7 @@ use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 
 #[Signature('generations:reconcile')]
-#[Description('Finish generations whose webhooks were lost, process stuck webhook events, copy missing images and restart sending.')]
+#[Description('Finish generations whose webhooks were lost, process stuck webhook events and copy missing images.')]
 class ReconcileGenerationsCommand extends Command
 {
     private const int SyncAfterMinutes = 2;
@@ -45,8 +44,6 @@ class ReconcileGenerationsCommand extends Command
             ->where('image_url_expires_at', '>', now())
             ->whereDoesntHave('media')
             ->each(fn (Generation $generation) => StoreGenerationImageJob::dispatch($generation));
-
-        SendGenerationsJob::dispatch();
 
         return self::SUCCESS;
     }

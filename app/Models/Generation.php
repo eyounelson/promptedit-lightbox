@@ -43,6 +43,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property string|null $error_code
  * @property string|null $error_message
  * @property int $send_attempts
+ * @property CarbonImmutable|null $waiting_until
+ * @property string|null $waiting_reason
  * @property array<string, mixed>|null $metadata
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $started_at
@@ -99,6 +101,8 @@ class Generation extends Model implements HasMedia
             'error_message' => $errorMessage,
             'provider_cost' => Money::zero(),
             'price' => Money::zero(),
+            'waiting_until' => null,
+            'waiting_reason' => null,
             'completed_at' => now(),
         ]);
     }
@@ -115,6 +119,7 @@ class Generation extends Model implements HasMedia
             'estimate' => MoneyCast::class,
             'provider_cost' => MoneyCast::class,
             'price' => MoneyCast::class,
+            'waiting_until' => 'datetime',
             'metadata' => 'array',
             'image_url_expires_at' => 'datetime',
             'submitted_at' => 'datetime',
