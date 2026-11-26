@@ -11,4 +11,6 @@ interface GenerationProviderContract
     public function pricing(): PricingData;
 
     public function create(Generation $generation): GenerationData;
+
+    public function retrieve(Generation $generation): GenerationData;
 }

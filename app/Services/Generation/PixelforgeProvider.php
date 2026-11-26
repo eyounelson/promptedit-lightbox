@@ -50,6 +50,15 @@ class PixelforgeProvider implements GenerationProviderContract
         return GenerationData::fromArray($created);
     }
 
+    public function retrieve(Generation $generation): GenerationData
+    {
+        $retrieved = $this->send(fn (PendingRequest $request): Response => $request
+            ->withToken(config('services.pixelforge.api_key'))
+            ->get("generations/{$generation->provider_id}"));
+
+        return GenerationData::fromArray($retrieved);
+    }
+
     /**
      * @param  Closure(PendingRequest): Response  $request
      * @return array<string, mixed>

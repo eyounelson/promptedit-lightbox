@@ -6,12 +6,10 @@ use App\Models\WebhookEvent;
 use App\Services\Webhooks\WebhookFactory;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\DB;
 
-#[Tries(5)]
-#[Backoff(10, 30, 60, 300)]
+#[Tries(1)]
 class ProcessWebhookEventJob implements ShouldQueue
 {
     use Queueable;

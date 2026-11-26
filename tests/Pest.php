@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Generation;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,15 @@ function pixelforgeFixture(string $name): array
 function pixelforgeGeneration(string $status, array $attributes = []): array
 {
     return [...pixelforgeFixture("generation-{$status}"), ...$attributes];
+}
+
+function pixelforgeGenerationOf(Generation $generation, string $status, array $attributes = []): array
+{
+    return pixelforgeGeneration($status, [
+        'id' => $generation->provider_id,
+        'metadata' => ['reference' => $generation->reference],
+        ...$attributes,
+    ]);
 }
 
 function pixelforgeError(string $code, int $status, ?int $retryAfter = null): PromiseInterface

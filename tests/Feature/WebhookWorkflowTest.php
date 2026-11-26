@@ -21,15 +21,6 @@ beforeEach(function (): void {
     $this->actingAs($this->user);
 });
 
-function pixelforgeGenerationOf(Generation $generation, string $status, array $attributes = []): array
-{
-    return pixelforgeGeneration($status, [
-        'id' => $generation->provider_id,
-        'metadata' => ['reference' => $generation->reference],
-        ...$attributes,
-    ]);
-}
-
 test('a generation goes from queued to processing to successful through signed events', function (): void {
     $generation = Generation::factory()->for($this->user)->sent()->create();
 

@@ -11,15 +11,12 @@ use App\Services\Generation\GenerationProviderFactory;
 use App\Services\Generation\SendingPause;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Queue\Attributes\UniqueFor;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-#[UniqueFor(60)]
-class SendGenerationsJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
+class SendGenerationsJob implements ShouldQueue
 {
     use Queueable;
 
@@ -112,13 +109,13 @@ class SendGenerationsJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
     private function handleRefusal(Generation $generation, ProviderException $exception, bool $keepClaim): void
     {
         match ($exception->error) {
-            ProviderError::ConcurrencyLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, $this->retryAt($exception), 'Pixelforge is busy with other images.'),
-            ProviderError::RateLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, $this->retryAt($exception), 'Pixelforge is getting too many requests.'),
+            ProviderError::ConcurrencyLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, $exception->retryAt(), 'Pixelforge is busy with other images.'),
+            ProviderError::RateLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, $exception->retryAt(), 'Pixelforge is getting too many requests.'),
             ProviderError::DailyLimitExceeded => $this->unclaimAndPause($generation, $keepClaim, CarbonImmutable::tomorrow('UTC'), "Pixelforge's daily limit is used up."),
             ProviderError::Overloaded => $this->handleOverloaded($generation, $exception, $keepClaim),
             ProviderError::ContentPolicyViolation => $generation->markAsFailed($exception->error->value, "Pixelforge rejected this prompt. You weren't charged."),
             ProviderError::InvalidApiKey, ProviderError::NotFound => $this->reportAndPause($generation, $exception, $keepClaim),
-            ProviderError::Unreachable => $this->pause($this->retryAt($exception), "Pixelforge isn't answering."),
+            ProviderError::Unreachable => SendingPause::start($exception->retryAt(), "Pixelforge isn't answering."),
             ProviderError::ValidationFailed, ProviderError::IdempotencyKeyReused, ProviderError::DateRangeTooLong => $this->reportAndFail($generation, $exception),
         };
     }
@@ -126,7 +123,7 @@ class SendGenerationsJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
     private function handleOverloaded(Generation $generation, ProviderException $exception, bool $keepClaim): void
     {
         if ($keepClaim) {
-            $this->pause($this->retryAt($exception), 'Pixelforge is overloaded.');
+            SendingPause::start($exception->retryAt(), 'Pixelforge is overloaded.');
 
             return;
         }
@@ -142,7 +139,7 @@ class SendGenerationsJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
             return;
         }
 
-        $this->pause($this->retryAt($exception), 'Pixelforge is overloaded.');
+        SendingPause::start($exception->retryAt(), 'Pixelforge is overloaded.');
     }
 
     private function reportAndPause(Generation $generation, ProviderException $exception, bool $keepClaim): void
@@ -165,18 +162,6 @@ class SendGenerationsJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
             $generation->update(['submitted_at' => null]);
         }
 
-        $this->pause($until, $reason);
-    }
-
-    private function pause(CarbonInterface $until, string $reason): void
-    {
         SendingPause::start($until, $reason);
-
-        self::dispatch()->delay($until);
-    }
-
-    private function retryAt(ProviderException $exception): CarbonInterface
-    {
-        return now()->addSeconds($exception->retryAfter ?? config('services.pixelforge.retry_after'));
     }
 }

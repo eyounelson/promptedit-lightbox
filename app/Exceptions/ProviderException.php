@@ -3,6 +3,7 @@
 namespace App\Exceptions;
 
 use App\Enums\ProviderError;
+use Carbon\CarbonInterface;
 use RuntimeException;
 
 class ProviderException extends RuntimeException
@@ -13,5 +14,10 @@ class ProviderException extends RuntimeException
         public readonly ?int $retryAfter = null,
     ) {
         parent::__construct($message);
+    }
+
+    public function retryAt(): CarbonInterface
+    {
+        return now()->addSeconds($this->retryAfter ?? config('services.pixelforge.retry_after'));
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services\Generation;
 
+use App\Jobs\SendGenerationsJob;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
@@ -18,6 +19,8 @@ final readonly class SendingPause
     public static function start(CarbonInterface $until, string $reason): void
     {
         Cache::put(self::CacheKey, ['until' => $until->getTimestamp(), 'reason' => $reason], $until);
+
+        SendGenerationsJob::dispatch()->delay($until);
     }
 
     public static function current(): ?self
