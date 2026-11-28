@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
+import MoneyAmount from '@/components/MoneyAmount.vue';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { logout } from '@/routes';
+import { index as credits } from '@/routes/credits';
 import { index as generations } from '@/routes/generations';
 import type { NavItem } from '@/types';
 
 const page = usePage();
 
-const navigation: NavItem[] = [
+const navigation = computed<NavItem[]>(() => [
     { title: 'Generations', href: generations.url() },
-];
+    {
+        title: 'Credits',
+        href: credits.url(),
+        amount: page.props.credits?.available,
+    },
+]);
 
 function isCurrent(item: NavItem): boolean {
     return page.url.startsWith(item.href);
@@ -34,16 +42,29 @@ function isCurrent(item: NavItem): boolean {
 
                 <nav
                     aria-label="Main"
-                    class="order-last flex w-full gap-6 sm:order-none sm:w-auto"
+                    class="order-last flex w-full flex-wrap gap-x-6 sm:order-none sm:w-auto"
                 >
                     <Link
                         v-for="item in navigation"
                         :key="item.title"
                         :href="item.href"
                         :aria-current="isCurrent(item) ? 'page' : undefined"
-                        class="inline-flex min-h-11 items-center font-medium underline-offset-8 hover:text-accent hover:underline aria-[current=page]:text-accent aria-[current=page]:underline aria-[current=page]:decoration-2"
+                        class="group inline-flex min-h-11 items-center gap-2 font-medium whitespace-nowrap hover:text-accent aria-[current=page]:text-accent"
                     >
-                        {{ item.title }}
+                        <span
+                            class="underline-offset-8 group-hover:underline group-aria-[current=page]:underline group-aria-[current=page]:decoration-2"
+                        >
+                            {{ item.title }}
+                        </span>
+                        <MoneyAmount
+                            v-if="item.amount"
+                            class="bg-ink px-1.5 py-0.5 text-sm font-extrabold text-paper"
+                            aria-live="polite"
+                            :amount="item.amount"
+                        />
+                        <span v-if="item.amount" class="sr-only">
+                            available
+                        </span>
                     </Link>
                 </nav>
 

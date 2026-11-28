@@ -25,8 +25,8 @@ const hasUnfinishedGenerations = computed(() =>
 );
 
 const { start, stop } = usePoll(
-    2000,
-    { only: ['generations'] },
+    7000,
+    { only: ['generations', 'credits'] },
     { autoStart: false },
 );
 

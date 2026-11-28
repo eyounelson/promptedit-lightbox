@@ -7,6 +7,7 @@ use App\Actions\Generation\CreateGenerationAction;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
 use App\Enums\GenerationStatus;
+use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\ProviderException;
 use App\Http\Requests\GenerationRequest;
 use App\Models\Generation;
@@ -46,14 +47,18 @@ class GenerationController extends Controller
             return back()->withErrors(['pricing' => "Lightbox couldn't fetch Pixelforge's rates right now, so no generation was created. Try again in a moment."]);
         }
 
-        $createGeneration->execute(
-            $request->user(),
-            $request->prompt(),
-            $request->size(),
-            $request->quality(),
-            $request->referenceImages(),
-            $pricing,
-        );
+        try {
+            DB::transaction(fn () => $createGeneration->execute(
+                $request->user(),
+                $request->prompt(),
+                $request->size(),
+                $request->quality(),
+                $request->referenceImages(),
+                $pricing,
+            ));
+        } catch (InsufficientCreditsException $exception) {
+            return back()->withErrors(['credits' => "You are {$exception->amount} short of the estimate."]);
+        }
 
         return to_route('generations.index');
     }

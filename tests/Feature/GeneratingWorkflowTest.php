@@ -24,7 +24,7 @@ beforeEach(function (): void {
         ),
     ]);
 
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(User::factory()->withCredits()->create());
 });
 
 function pixelforgeAccepts(Request $request, string $status = 'queued', array $attributes = []): PromiseInterface
@@ -53,6 +53,7 @@ test('the estimate follows the form and rejects what Pixelforge would reject', f
         ->assertExactJson([
             'estimate' => ['display' => '$0.4673', 'exact' => '0.467343750'],
             'lowest' => ['display' => '$0.3578', 'exact' => '0.357781250'],
+            'insufficientCredits' => null,
         ]);
 
     $this->postJson(route('generations.estimate'), [

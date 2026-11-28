@@ -48,6 +48,28 @@ _Avoid_: quote, expected price
 The money a user holds in the app to pay for generations. One credit is one US dollar.
 _Avoid_: balance (for the unit), tokens, coins
 
+**Balance**:
+The credits a user holds: the sum of their purchases and payments.
+_Avoid_: wallet, funds, account
+
+**Purchase**:
+Credits a user buys in a pack of $5, $10 or $25. It raises the balance.
+_Avoid_: top-up, deposit, charge
+
+**Payment**:
+The price of a successful generation, taken from the user's balance once. A failed generation
+has no payment.
+_Avoid_: charge, spend, debit, fee
+
+**Reserved**:
+The sum of the estimates of a user's generations that are not final yet.
+_Avoid_: held, pending, on hold
+
+**Available**:
+The balance minus what is reserved. A generation can be submitted only when its estimate is no
+more than this.
+_Avoid_: free credits, spendable
+
 ### Provider messages
 
 **Usage**:

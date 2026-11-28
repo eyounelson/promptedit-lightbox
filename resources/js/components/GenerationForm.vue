@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm, useHttp } from '@inertiajs/vue3';
+import { Link, useForm, useHttp, usePage } from '@inertiajs/vue3';
 import { useDebounceFn } from '@vueuse/core';
 import { computed, nextTick, ref, watch } from 'vue';
 import GenerationController from '@/actions/App/Http/Controllers/GenerationController';
@@ -8,10 +8,12 @@ import ChoiceCells from '@/components/ChoiceCells.vue';
 import InputError from '@/components/InputError.vue';
 import MoneyAmount from '@/components/MoneyAmount.vue';
 import Plate from '@/components/Plate.vue';
+import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { index as credits } from '@/routes/credits';
 import type { EstimateAmounts } from '@/types';
 
 const props = defineProps<{
@@ -39,7 +41,9 @@ const form = useForm({
     reference_images: [] as string[],
 });
 
+const page = usePage();
 const pricingError = ref<string | null>(null);
+const creditsError = ref<string | null>(null);
 const estimate = ref<Estimate>({ state: 'empty' });
 const estimateRequest = useHttp<object, EstimateAmounts>({}).transform(
     estimateFields,
@@ -58,6 +62,9 @@ const shownAmounts = computed(() =>
     estimate.value.state === 'ready' || estimate.value.state === 'loading'
         ? estimate.value.amounts
         : null,
+);
+const insufficientCredits = computed(
+    () => shownAmounts.value?.insufficientCredits ?? null,
 );
 
 function filledReferenceImages(): string[] {
@@ -120,7 +127,7 @@ const requestEstimate = useDebounceFn(() => {
         .catch(() => {});
 }, 300);
 
-watch(estimateFields, () => {
+watch([estimateFields, () => page.props.credits?.available.exact], () => {
     estimateRequest.cancel();
 
     if (form.prompt.trim() === '') {
@@ -151,6 +158,7 @@ function submit(): void {
     }
 
     pricingError.value = null;
+    creditsError.value = null;
     form.reference_images = filledReferenceImages();
 
     form.post(GenerationController.store.url(), {
@@ -158,6 +166,7 @@ function submit(): void {
         onSuccess: () => form.reset(),
         onError: (errors) => {
             pricingError.value = errors.pricing ?? null;
+            creditsError.value = errors.credits ?? null;
             document.getElementById(Object.keys(errors)[0])?.focus();
         },
     });
@@ -330,15 +339,45 @@ defineExpose({
                             usually lower. Failed generations are free.
                         </template>
                     </p>
+                    <p
+                        v-if="insufficientCredits"
+                        id="insufficient-credits"
+                        class="border-t-2 border-paper pt-4 text-paper"
+                    >
+                        You are
+                        <MoneyAmount
+                            class="font-extrabold text-accent-2"
+                            :amount="insufficientCredits"
+                        />
+                        short of the estimate.
+                        <Link
+                            :href="credits()"
+                            class="font-extrabold whitespace-nowrap underline decoration-2 underline-offset-4 hover:text-accent-2"
+                        >
+                            Buy credits
+                        </Link>
+                    </p>
                 </template>
             </Plate>
 
             <InputError role="alert" :message="pricingError ?? undefined" />
 
+            <p
+                v-if="creditsError"
+                role="alert"
+                class="text-sm text-destructive"
+            >
+                {{ creditsError }}
+                <TextLink :href="credits()">Buy credits</TextLink>
+            </p>
+
             <Button
                 type="submit"
-                :disabled="form.processing"
+                :disabled="form.processing || insufficientCredits !== null"
                 :aria-busy="form.processing"
+                :aria-describedby="
+                    insufficientCredits ? 'insufficient-credits' : undefined
+                "
             >
                 <Spinner v-if="form.processing" />
                 Generate

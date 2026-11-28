@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(function (): void {
     $this->freezeSecond();
-    $this->user = User::factory()->create();
+    $this->user = User::factory()->withCredits()->create();
     $this->actingAs($this->user);
 });
 

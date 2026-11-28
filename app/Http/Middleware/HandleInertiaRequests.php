@@ -41,6 +41,11 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'credits' => fn (): ?array => $request->user() === null ? null : [
+                'balance' => $request->user()->balance,
+                'reserved' => $request->user()->reservedCredits(),
+                'available' => $request->user()->availableCredits(),
+            ],
         ];
     }
 }

@@ -6,6 +6,7 @@ use App\Data\Generation\PricingData;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
 use App\Enums\GenerationStatus;
+use App\Exceptions\InsufficientCreditsException;
 use App\Jobs\SendGenerationJob;
 use App\Models\User;
 use App\Services\Pricing\PriceCalculator;
@@ -27,7 +28,17 @@ class CreateGenerationAction
 
         $estimate = $this->calculator->estimate($prompt, $size, $quality, count($referenceImages), $pricing, $markupBps);
 
-        $generation = $user->generations()->create([
+        $lockedUser = User::query()
+            ->lockForUpdate()
+            ->findOrFail($user->id);
+
+        $insufficientCredits = $lockedUser->insufficientCreditsFor($estimate->highest);
+
+        if ($insufficientCredits !== null) {
+            throw new InsufficientCreditsException($insufficientCredits);
+        }
+
+        $generation = $lockedUser->generations()->create([
             'provider' => config('lightbox.provider'),
             'status' => GenerationStatus::Queued,
             'prompt' => $prompt,

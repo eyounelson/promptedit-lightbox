@@ -2,6 +2,7 @@
 
 namespace App\Actions\Generation;
 
+use App\Actions\Credit\PayForGenerationAction;
 use App\Data\Generation\GenerationData;
 use App\Data\Generation\RatesData;
 use App\Enums\GenerationStatus;
@@ -14,7 +15,10 @@ use Illuminate\Support\Facades\Log;
 
 class HandleGenerationResponseAction
 {
-    public function __construct(private PriceCalculator $calculator) {}
+    public function __construct(
+        private PriceCalculator $calculator,
+        private PayForGenerationAction $payForGeneration,
+    ) {}
 
     public function execute(string $provider, GenerationData $data): void
     {
@@ -45,6 +49,8 @@ class HandleGenerationResponseAction
         $generation->save();
 
         if ($generation->status === GenerationStatus::Successful) {
+            $this->payForGeneration->execute($generation);
+
             StoreGenerationImageJob::dispatch($generation)->afterCommit();
         }
     }

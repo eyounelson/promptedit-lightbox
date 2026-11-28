@@ -30,6 +30,7 @@ class GenerationEstimateController extends Controller
         return response()->json([
             'estimate' => $estimate->highest,
             'lowest' => $estimate->lowest,
+            'insufficientCredits' => $request->user()->insufficientCreditsFor($estimate->highest),
         ]);
     }
 }

@@ -38,4 +38,5 @@ export type Paginated<T> = {
 export type EstimateAmounts = {
     estimate: Money;
     lowest: Money;
+    insufficientCredits: Money | null;
 };

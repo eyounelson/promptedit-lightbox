@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Casts\MoneyCast;
+use App\Enums\GenerationStatus;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,6 +19,7 @@ use Illuminate\Notifications\Notifiable;
  * @property string $name
  * @property string $email
  * @property string $password
+ * @property Money $balance
  * @property string|null $remember_token
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -27,10 +31,46 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    /** @var array<string, int> */
+    protected $attributes = [
+        'balance' => 0,
+    ];
+
     /** @return HasMany<Generation, $this> */
     public function generations(): HasMany
     {
         return $this->hasMany(Generation::class);
+    }
+
+    /** @return HasMany<CreditTransaction, $this> */
+    public function creditTransactions(): HasMany
+    {
+        return $this->hasMany(CreditTransaction::class);
+    }
+
+    public function reservedCredits(): Money
+    {
+        $reserved = $this->generations()
+            ->whereIn('status', [GenerationStatus::Queued, GenerationStatus::Processing])
+            ->sum('estimate');
+
+        return Money::fromNanodollars((int) $reserved);
+    }
+
+    public function availableCredits(): Money
+    {
+        return $this->balance->minus($this->reservedCredits());
+    }
+
+    public function insufficientCreditsFor(Money $estimate): ?Money
+    {
+        $available = $this->availableCredits();
+
+        if (! $estimate->isGreaterThan($available)) {
+            return null;
+        }
+
+        return $estimate->minus($available);
     }
 
     /**
@@ -42,6 +82,7 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'balance' => MoneyCast::class,
         ];
     }
 }

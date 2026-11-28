@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CreditTransactionController;
 use App\Http\Controllers\GenerationController;
 use App\Http\Controllers\GenerationEstimateController;
 use Illuminate\Support\Facades\Route;
@@ -11,4 +12,5 @@ Route::middleware('auth')->group(function (): void {
     Route::resource('generations', GenerationController::class)
         ->only(['index', 'store', 'destroy'])
         ->middlewareFor('destroy', 'can:cancel,generation');
+    Route::resource('credits', CreditTransactionController::class)->only(['index', 'store']);
 });
