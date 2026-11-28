@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     $this->freezeSecond();
-    Storage::fake('public');
+    Storage::fake('local');
     $this->user = User::factory()->create();
     $this->actingAs($this->user);
     $this->imageAnswers = [];
@@ -41,22 +41,32 @@ test("a generation that becomes successful has its image copied once, and the pa
 
     $storedPath = "{$generation->fresh()->getFirstMedia('image')->uuid}/{$generation->reference}.png";
 
-    Storage::disk('public')->assertExists($storedPath);
+    Storage::disk('local')->assertExists($storedPath);
+
+    $imageUrl = Storage::disk('local')->temporaryUrl($storedPath, now()->addMinutes(60));
 
     expect(generationsOnPage()[0])->toMatchArray([
         'status' => 'successful',
-        'imageUrl' => Storage::disk('public')->url($storedPath),
+        'imageUrl' => $imageUrl,
     ]);
+
+    $this->travel(5)->seconds();
+
+    expect(generationsOnPage()[0]['imageUrl'])->toBe($imageUrl);
 
     StoreGenerationImageJob::dispatch($generation);
     runQueue();
 
     expect(imageDownloads())->toBe(1)
-        ->and(Storage::disk('public')->allFiles())->toHaveCount(1);
+        ->and(Storage::disk('local')->allFiles())->toHaveCount(1);
+
+    $this->travel(56)->minutes();
+
+    expect(generationsOnPage()[0]['imageUrl'])->toBe(Storage::disk('local')->temporaryUrl($storedPath, now()->addMinutes(60)));
 
     $this->travel(25)->hours();
 
-    expect(generationsOnPage()[0]['imageUrl'])->toBe(Storage::disk('public')->url($storedPath));
+    expect(generationsOnPage()[0]['imageUrl'])->toBe(Storage::disk('local')->temporaryUrl($storedPath, now()->addMinutes(60)));
 });
 
 test("while the copy has not happened the page shows Pixelforge's link and the price, and the scheduled command copies the image later", function (): void {
@@ -76,7 +86,7 @@ test("while the copy has not happened the page shows Pixelforge's link and the p
     $this->artisan('generations:reconcile')->assertSuccessful();
     runQueue();
 
-    expect(generationsOnPage()[0]['imageUrl'])->toBe(Storage::disk('public')->url("{$generation->fresh()->getFirstMedia('image')->uuid}/{$generation->reference}.png"));
+    expect(generationsOnPage()[0]['imageUrl'])->toBe(Storage::disk('local')->temporaryUrl("{$generation->fresh()->getFirstMedia('image')->uuid}/{$generation->reference}.png", now()->addMinutes(60)));
 });
 
 test("once Pixelforge's link has expired without a copy, nothing is downloaded and the page shows no image", function (): void {

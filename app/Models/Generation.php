@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -65,6 +66,8 @@ class Generation extends Model implements HasMedia
 
     public const string ImageCollection = 'image';
 
+    private const int ImageUrlCacheMinutes = 55;
+
     /** @return list<string> */
     public function uniqueIds(): array
     {
@@ -89,8 +92,17 @@ class Generation extends Model implements HasMedia
 
     public function displayImageUrl(): ?string
     {
-        return $this->getFirstMedia(self::ImageCollection)?->getUrl()
-            ?? ($this->image_url_expires_at?->isFuture() ? $this->image_url : null);
+        $storedImage = $this->getFirstMedia(self::ImageCollection);
+
+        if ($storedImage !== null) {
+            return Cache::remember(
+                "generation-image-url.{$storedImage->id}",
+                now()->addMinutes(self::ImageUrlCacheMinutes),
+                fn (): string => $storedImage->getTemporaryUrl(now()->addMinutes(self::ImageUrlCacheMinutes + 5)),
+            );
+        }
+
+        return $this->image_url_expires_at?->isFuture() ? $this->image_url : null;
     }
 
     public function markAsFailed(string $errorCode, string $errorMessage): void
