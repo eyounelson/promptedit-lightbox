@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     $this->freezeSecond();
@@ -39,9 +40,11 @@ test("a generation that becomes successful has its image copied once, and the pa
     postPixelforgeWebhook(imageSuccessEvent($generation))->assertOk();
     runQueue();
 
-    $storedPath = "{$generation->fresh()->getFirstMedia('image')->uuid}/{$generation->reference}.png";
+    $folder = $generation->fresh()->getFirstMedia('image')->uuid;
+    $storedPath = "{$folder}/{$generation->reference}.png";
 
     Storage::disk('local')->assertExists($storedPath);
+    expect(Str::isUuid($folder, version: 7))->toBeTrue();
 
     $imageUrl = Storage::disk('local')->temporaryUrl($storedPath, now()->addMinutes(60));
 
