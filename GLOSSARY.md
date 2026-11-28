@@ -93,7 +93,7 @@ _Avoid_: webhook, callback, notification
 ### Running the app
 
 **Admin**:
-A user who may see the admin report and Horizon. Made with `php artisan admin:setup`.
+A user who may see the admin report and Horizon. The demo admin is made with `php artisan demo-users:setup`.
 _Avoid_: superuser, staff, operator (for the user)
 
 **Match**:

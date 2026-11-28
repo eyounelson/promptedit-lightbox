@@ -46,7 +46,7 @@ function exactFigures(array $row): array
     return array_map(fn (mixed $value): mixed => is_array($value) ? $value['exact'] : $value, $row);
 }
 
-test('only admins see the report and Horizon, and admin:setup creates one', function (): void {
+test('only admins see the report and Horizon, and demo-users:setup creates a user and an admin', function (): void {
     $this->get(route('admin.report'))->assertRedirect(route('login'));
 
     $this->actingAs(User::factory()->create(['email' => 'ada@example.test']));
@@ -54,27 +54,39 @@ test('only admins see the report and Horizon, and admin:setup creates one', func
     $this->get(route('admin.report'))->assertForbidden();
     $this->get(route('horizon.index'))->assertForbidden();
 
-    $this->artisan('admin:setup')
-        ->expectsQuestion('Name', 'Grace Hopper')
-        ->expectsQuestion('Email', 'grace@example.test')
-        ->expectsQuestion('Password', 'correct-horse-battery')
-        ->expectsQuestion('Confirm password', 'correct-horse-battery')
+    $this->artisan('demo-users:setup')
+        ->expectsQuestion("User's name", 'Grace Hopper')
+        ->expectsQuestion("User's email", 'grace@example.test')
+        ->expectsQuestion("User's password", 'correct-horse-battery')
+        ->expectsQuestion("Admin's name", 'Margaret Hamilton')
+        ->expectsQuestion("Admin's email", 'margaret@example.test')
+        ->expectsQuestion("Admin's password", 'correct-horse-battery')
         ->assertSuccessful();
 
-    $this->actingAs(User::query()->firstWhere('email', 'grace@example.test'));
+    expect(User::query()->whereIn('email', ['grace@example.test', 'margaret@example.test'])->pluck('is_admin', 'email')->all())
+        ->toBe(['grace@example.test' => false, 'margaret@example.test' => true]);
+
+    $this->actingAs(User::query()->firstWhere('email', 'margaret@example.test'));
 
     $this->get(route('admin.report'))->assertOk();
     $this->get(route('horizon.index'))->assertOk();
 
-    $this->artisan('admin:setup')
-        ->expectsQuestion('Name', 'Ada Lovelace')
-        ->expectsQuestion('Email', 'ada@example.test')
-        ->expectsQuestion('Password', 'correct-horse-battery')
-        ->expectsQuestion('Confirm password', 'correct-horse-battery')
+    $this->actingAs(User::query()->firstWhere('email', 'grace@example.test'));
+
+    $this->get(route('admin.report'))->assertForbidden();
+
+    $this->artisan('demo-users:setup')
+        ->expectsQuestion("User's name", 'Linus Torvalds')
+        ->expectsQuestion("User's email", 'linus@example.test')
+        ->expectsQuestion("User's password", 'correct-horse-battery')
+        ->expectsQuestion("Admin's name", 'Ada Lovelace')
+        ->expectsQuestion("Admin's email", 'ada@example.test')
+        ->expectsQuestion("Admin's password", 'correct-horse-battery')
         ->assertFailed();
 
-    expect(User::query()->where('email', 'ada@example.test')->sole()->is_admin)->toBeFalse()
-        ->and(User::count())->toBe(2);
+    expect(User::query()->where('email', 'linus@example.test')->exists())->toBeFalse()
+        ->and(User::query()->where('email', 'ada@example.test')->sole()->is_admin)->toBeFalse()
+        ->and(User::count())->toBe(3);
 });
 
 test("the report counts successful generations per day and per user on the UTC day they completed, and checks each day and the total against Pixelforge's provider cost to the nanodollar", function (): void {
