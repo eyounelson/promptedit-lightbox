@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
+import { ExternalLink } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import MoneyAmount from '@/components/MoneyAmount.vue';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { logout } from '@/routes';
+import { report } from '@/routes/admin';
 import { index as credits } from '@/routes/credits';
 import { index as generations } from '@/routes/generations';
+import { index as horizon } from '@/routes/horizon';
 import type { NavItem } from '@/types';
 
 const page = usePage();
@@ -19,6 +22,12 @@ const navigation = computed<NavItem[]>(() => [
         href: credits.url(),
         amount: page.props.credits?.available,
     },
+    ...(page.props.auth.isAdmin
+        ? [
+              { title: 'Admin report', href: report.url() },
+              { title: 'Horizon', href: horizon.url(), external: true },
+          ]
+        : []),
 ]);
 
 function isCurrent(item: NavItem): boolean {
@@ -42,9 +51,15 @@ function isCurrent(item: NavItem): boolean {
 
                 <nav
                     aria-label="Main"
-                    class="order-last flex w-full flex-wrap gap-x-6 sm:order-none sm:w-auto"
+                    class="order-last flex w-full flex-wrap gap-x-6"
+                    :class="
+                        page.props.auth.isAdmin
+                            ? 'xl:order-none xl:w-auto'
+                            : 'sm:order-none sm:w-auto'
+                    "
                 >
-                    <Link
+                    <component
+                        :is="item.external ? 'a' : Link"
                         v-for="item in navigation"
                         :key="item.title"
                         :href="item.href"
@@ -65,10 +80,20 @@ function isCurrent(item: NavItem): boolean {
                         <span v-if="item.amount" class="sr-only">
                             available
                         </span>
-                    </Link>
+                        <ExternalLink
+                            v-if="item.external"
+                            class="size-4"
+                            aria-hidden="true"
+                        />
+                        <span v-if="item.external" class="sr-only">
+                            (queue dashboard, leaves Lightbox)
+                        </span>
+                    </component>
                 </nav>
 
-                <div class="ml-auto flex min-w-0 items-center gap-4">
+                <div
+                    class="ml-auto flex min-w-0 flex-1 items-center justify-end gap-4"
+                >
                     <span class="truncate text-sm text-muted">
                         {{ page.props.auth.user.name }}
                     </span>

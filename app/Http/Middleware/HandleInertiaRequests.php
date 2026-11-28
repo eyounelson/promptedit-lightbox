@@ -40,6 +40,7 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
+                'isAdmin' => $request->user()?->can('admin') ?? false,
             ],
             'credits' => fn (): ?array => $request->user() === null ? null : [
                 'balance' => $request->user()->balance,

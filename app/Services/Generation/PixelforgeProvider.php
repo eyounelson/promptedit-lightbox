@@ -4,9 +4,11 @@ namespace App\Services\Generation;
 
 use App\Data\Generation\GenerationData;
 use App\Data\Generation\PricingData;
+use App\Data\Generation\ProviderCostsData;
 use App\Enums\ProviderError;
 use App\Exceptions\ProviderException;
 use App\Models\Generation;
+use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -18,6 +20,8 @@ use Illuminate\Support\Facades\Http;
 class PixelforgeProvider implements GenerationProviderContract
 {
     private const int PricingCacheSeconds = 60;
+
+    private const int UsageCacheSeconds = 60;
 
     public function pricing(): PricingData
     {
@@ -58,6 +62,21 @@ class PixelforgeProvider implements GenerationProviderContract
             ->get("generations/{$generation->provider_id}"));
 
         return GenerationData::fromArray($retrieved);
+    }
+
+    public function usage(CarbonInterface $from, CarbonInterface $to): ProviderCostsData
+    {
+        $range = ['start_date' => $from->toDateString(), 'end_date' => $to->toDateString()];
+
+        $usage = Cache::remember(
+            "pixelforge.usage.{$range['start_date']}.{$range['end_date']}",
+            self::UsageCacheSeconds,
+            fn (): array => $this->send(fn (PendingRequest $request): Response => $request
+                ->withToken(config('services.pixelforge.api_key'))
+                ->get('usage', $range)),
+        );
+
+        return ProviderCostsData::fromArray($usage);
     }
 
     public function concurrentGenerations(): int

@@ -70,13 +70,33 @@ The balance minus what is reserved. A generation can be submitted only when its 
 more than this.
 _Avoid_: free credits, spendable
 
+**Profit**:
+What users paid minus the provider cost, over the same successful generations.
+_Avoid_: margin, earnings, revenue
+
 ### Provider messages
 
 **Usage**:
 The token counts the provider reports for a successful generation.
 _Avoid_: consumption, tokens used
 
+**Usage report**:
+The provider cost the provider says it billed per UTC day, by the day each generation completed,
+for one API key.
+_Avoid_: invoice, statement, bill
+
 **Webhook event**:
 One message from the provider about a change to a generation. It is the same event however many
 times it is delivered.
 _Avoid_: webhook, callback, notification
+
+### Running the app
+
+**Admin**:
+A user who may see the admin report and Horizon. Made with `php artisan admin:setup`.
+_Avoid_: superuser, staff, operator (for the user)
+
+**Match**:
+Our provider cost for a day, or for the range, equals the provider's usage report to the
+nanodollar. Anything else is a mismatch.
+_Avoid_: reconciled, balanced, OK

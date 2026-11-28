@@ -20,20 +20,22 @@ use Illuminate\Notifications\Notifiable;
  * @property string $email
  * @property string $password
  * @property Money $balance
+ * @property bool $is_admin
  * @property string|null $remember_token
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'is_admin'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /** @var array<string, int> */
+    /** @var array<string, int|bool> */
     protected $attributes = [
         'balance' => 0,
+        'is_admin' => false,
     ];
 
     /** @return HasMany<Generation, $this> */
@@ -83,6 +85,7 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'balance' => MoneyCast::class,
+            'is_admin' => 'boolean',
         ];
     }
 }

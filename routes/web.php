@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminReportController;
 use App\Http\Controllers\CreditTransactionController;
 use App\Http\Controllers\GenerationController;
 use App\Http\Controllers\GenerationEstimateController;
@@ -13,4 +14,5 @@ Route::middleware('auth')->group(function (): void {
         ->only(['index', 'store', 'destroy'])
         ->middlewareFor('destroy', 'can:cancel,generation');
     Route::resource('credits', CreditTransactionController::class)->only(['index', 'store']);
+    Route::get('admin/report', AdminReportController::class)->middleware('can:admin')->name('admin.report');
 });

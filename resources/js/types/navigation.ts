@@ -4,4 +4,5 @@ export type NavItem = {
     title: string;
     href: string;
     amount?: Money;
+    external?: boolean;
 };
